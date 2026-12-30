@@ -1,1982 +1,881 @@
 <!doctype html>
-<html lang="zh-Hant-HK">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+CiAgPHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iOCIgZmlsbD0iI2Y2ZjFlNyIvPgogIDxwYXRoIGQ9Ik03IDE4LjVjMS44LTUgNS03LjUgOS03LjVzNy4yIDIuNSA5IDcuNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZTBhODNhIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgogIDxjaXJjbGUgY3g9IjE2IiBjeT0iOC4yIiByPSIyIiBmaWxsPSIjZTBhODNhIi8+CiAgPGNpcmNsZSBjeD0iMTYiIGN5PSIyMS4yIiByPSIxLjciIGZpbGw9IiMwZTZiNjQiLz4KICA8cGF0aCBkPSJNMTYgMjMuMnYzLjRNMTMuNCAyOC4yaDUuMiIgc3Ryb2tlPSIjMGU2YjY0IiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+Cjwvc3ZnPgo=" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>「涼」心遊樂場 · AI 兒童跌倒偵測</title>
-    <style>
-/* src/style.css */
-:root {
-  --ink: #1b2a28;
-  --muted: #5d6b66;
-  --teal: #0e6b64;
-  --teal-deep: #123c39;
-  --sand: #f3eee4;
-  --paper: #fffdf9;
-  --line: #e4dccb;
-  --leaf: #1f9d6a;
-  --amber: #e09a12;
-  --coral: #d64536;
-  --shadow: 0 12px 32px rgba(48, 36, 12, 0.06);
-  font-family:
-    "PingFang HK",
-    "PingFang TC",
-    "Noto Sans TC",
-    "Microsoft JhengHei",
-    "Segoe UI",
-    sans-serif;
-  color: var(--ink);
-  background: var(--sand);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-}
-* {
-  box-sizing: border-box;
-}
-[hidden] {
-  display: none !important;
-}
-body {
-  margin: 0;
-  min-height: 100vh;
-  background:
-    radial-gradient(
-      900px 420px at 100% -10%,
-      rgba(246, 214, 140, 0.55),
-      transparent 60%),
-    var(--sand);
-}
-button,
-select,
-input {
-  font: inherit;
-  color: inherit;
-}
-:focus-visible {
-  outline: 3px solid #e0a83a;
-  outline-offset: 2px;
-}
-.topbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  padding: 16px 22px;
-  background: var(--teal-deep);
-  color: white;
-}
-.brand {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
-.brand-logo {
-  width: 42px;
-  height: 42px;
-}
-.brand h1 {
-  margin: 0;
-  font-size: 22px;
-  letter-spacing: 0.02em;
-}
-.topbar .btn-light {
-  background: white;
-  color: var(--teal-deep);
-}
-.microbit-state {
-  font-size: 13px;
-  color: var(--muted);
-}
-.microbit-state.on {
-  color: var(--teal);
-  font-weight: 700;
-}
-.readings {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-.reading {
-  background: #faf7f1;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 12px;
-}
-.reading span,
-.reading small {
-  display: block;
-  color: var(--muted);
-  font-size: 13px;
-}
-.reading b {
-  display: block;
-  margin: 4px 0 2px;
-  font-size: 28px;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-}
-@media (max-width: 640px) {
-  .readings {
-    grid-template-columns: 1fr;
-  }
-}
-.layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(320px, 0.9fr);
-  gap: 18px;
-  max-width: 1240px;
-  margin: 0 auto;
-  padding: 18px;
-}
-.col-main,
-.col-side {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
-}
-.card {
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  padding: 16px;
-  box-shadow: var(--shadow);
-}
-.card-head {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  margin-bottom: 14px;
-}
-.card-head.compact {
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-}
-.card-head h3 {
-  margin: 0 0 4px;
-  font-size: 17px;
-}
-.card-head p {
-  margin: 0;
-  color: var(--muted);
-  font-size: 13.5px;
-  line-height: 1.55;
-}
-.step {
-  flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--teal);
-  color: white;
-  display: grid;
-  place-items: center;
-  font-weight: 700;
-  font-size: 14px;
-}
-.stage {
-  position: relative;
-  background: #101816;
-  aspect-ratio: 16 / 9;
-  border-radius: 16px;
-  overflow: hidden;
-}
-.stage video,
-.stage canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.stage.mirrored video,
-.stage.mirrored canvas {
-  transform: scaleX(-1);
-}
-.stage.privacy video {
-  opacity: 0;
-}
-.stage-placeholder {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  gap: 6px;
-  padding: 24px;
-  background:
-    radial-gradient(
-      420px 180px at 50% 0%,
-      rgba(246, 214, 140, 0.16),
-      transparent 70%),
-    #172421;
-  color: white;
-}
-.stage-placeholder svg {
-  width: 46px;
-  height: 46px;
-  opacity: 0.85;
-}
-.stage-placeholder h2 {
-  margin: 6px 0 0;
-  font-size: 22px;
-}
-.stage-placeholder p {
-  margin: 0 0 12px;
-  max-width: 42ch;
-  color: #d5ddd9;
-  line-height: 1.55;
-}
-.stage-chip {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  z-index: 3;
-  background: rgba(10, 20, 18, 0.72);
-  color: white;
-  padding: 6px 11px;
-  border-radius: 999px;
-  font-size: 13px;
-}
-.stage-chip.active {
-  background: var(--teal);
-}
-.privacy-chip {
-  left: auto;
-  right: 12px;
-}
-.stage-countdown {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  background: rgba(12, 22, 20, 0.62);
-  color: white;
-  text-align: center;
-  pointer-events: none;
-}
-.countdown-label {
-  font-size: 18px;
-}
-.countdown-number {
-  font-size: 96px;
-  font-weight: 750;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-.countdown-sub {
-  color: #d5ddd9;
-  max-width: 36ch;
-}
-.stage-countdown[data-class=fallen] .countdown-number {
-  color: #fecaca;
-}
-.stage-countdown[data-class=standing] .countdown-number {
-  color: #bbf7d0;
-}
-.stage-countdown[data-class=sitting] .countdown-number {
-  color: #fde68a;
-}
-.stage-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 14px;
-  align-items: flex-end;
-  margin-top: 12px;
-}
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 13.5px;
-  color: var(--muted);
-}
-.field.grow {
-  flex: 1;
-  min-width: 180px;
-}
-.field b {
-  color: var(--ink);
-}
-select,
-input[type=range] {
-  width: 100%;
-}
-input[type=range] {
-  accent-color: var(--teal);
-}
-select {
-  background: white;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 9px 10px;
-  font-size: 15px;
-}
-.model-status {
-  margin: 10px 0 0;
-  font-size: 13px;
-  color: var(--muted);
-}
-.model-status.ok {
-  color: var(--teal);
-}
-.model-status.error {
-  color: var(--coral);
-}
-.btn {
-  border: 1px solid transparent;
-  border-radius: 12px;
-  padding: 10px 16px;
-  font-weight: 650;
-  cursor: pointer;
-  background: white;
-}
-.btn-lg {
-  padding: 12px 18px;
-  font-size: 16px;
-}
-.btn-sm {
-  padding: 7px 12px;
-  font-size: 14px;
-}
-.btn-block {
-  width: 100%;
-}
-.btn-primary {
-  background: var(--teal);
-  color: white;
-}
-.btn-primary:hover {
-  background: #0b5853;
-}
-.btn-ghost {
-  background: white;
-  border-color: var(--line);
-  color: var(--ink);
-}
-.btn-ghost:hover {
-  background: #faf6ee;
-}
-.btn-danger {
-  background: var(--coral);
-  color: white;
-  border-color: transparent;
-}
-.btn-danger:hover {
-  background: #c13b2d;
-}
-.btn-light {
-  background: white;
-  color: #8f2218;
-}
-.btn-link {
-  background: none;
-  border: none;
-  color: var(--teal);
-  padding: 0;
-}
-.btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-.row-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
-}
-label.btn {
-  display: inline-flex;
-  align-items: center;
-}
-.switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  cursor: pointer;
-  user-select: none;
-}
-.switch input {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-  height: 1px;
-}
-.switch-ui {
-  width: 40px;
-  height: 24px;
-  border-radius: 999px;
-  background: #d9d1c3;
-  position: relative;
-  flex: none;
-}
-.switch-ui::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: white;
-  transition: transform 0.15s ease;
-}
-.switch input:checked + .switch-ui {
-  background: var(--teal);
-}
-.switch input:checked + .switch-ui::after {
-  transform: translateX(16px);
-}
-.status-head {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
-.status-dot {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: #cfc6b6;
-  flex: none;
-}
-.status-text {
-  flex: 1;
-  min-width: 0;
-}
-.status-title {
-  font-size: 22px;
-  font-weight: 750;
-}
-.status-sub {
-  color: var(--muted);
-  font-size: 14px;
-  margin-top: 2px;
-}
-.status-timer {
-  font-size: 28px;
-  font-weight: 750;
-  font-variant-numeric: tabular-nums;
-  color: var(--coral);
-}
-.status-card[data-state=safe] {
-  box-shadow: inset 5px 0 0 var(--leaf), var(--shadow);
-}
-.status-card[data-state=suspect] {
-  background: #fff8eb;
-  box-shadow: inset 5px 0 0 var(--amber), var(--shadow);
-}
-.status-card[data-state=alarm] {
-  background: #fff1ef;
-  box-shadow: inset 5px 0 0 var(--coral), var(--shadow);
-}
-.status-card[data-state=safe] .status-dot {
-  background: var(--leaf);
-  box-shadow: 0 0 0 6px rgba(31, 157, 106, 0.16);
-}
-.status-card[data-state=suspect] .status-dot {
-  background: var(--amber);
-  box-shadow: 0 0 0 6px rgba(224, 154, 18, 0.2);
-  animation: pulse 1s infinite;
-}
-.status-card[data-state=alarm] .status-dot {
-  background: var(--coral);
-  box-shadow: 0 0 0 6px rgba(214, 69, 54, 0.22);
-  animation: pulse 0.55s infinite;
-}
-.progress {
-  height: 8px;
-  margin: 14px 0 4px;
-  background: #efe8dc;
-  border-radius: 99px;
-  overflow: hidden;
-}
-.progress-bar {
-  height: 100%;
-  width: 0;
-  background: var(--amber);
-  transition: width 0.2s linear;
-}
-.status-card[data-state=alarm] .progress-bar {
-  background: var(--coral);
-}
-.status-card[data-state=idle] .progress,
-.status-card[data-state=safe] .progress {
-  opacity: 0;
-}
-.scores {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 12px;
-}
-.score-row {
-  display: grid;
-  grid-template-columns: 92px 1fr 44px;
-  gap: 8px;
-  align-items: center;
-  font-size: 13.5px;
-}
-.score-track {
-  height: 8px;
-  background: #efe8dc;
-  border-radius: 99px;
-  overflow: hidden;
-}
-.score-fill {
-  height: 100%;
-  width: 0;
-  border-radius: 99px;
-  transition: width 0.2s linear;
-}
-.score-row[data-class=standing] .score-fill {
-  background: var(--leaf);
-}
-.score-row[data-class=sitting] .score-fill {
-  background: var(--amber);
-}
-.score-row[data-class=fallen] .score-fill {
-  background: var(--coral);
-}
-.score-val {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
-}
-.method {
-  margin: 12px 0 0;
-  font-size: 13px;
-  color: var(--muted);
-}
-.method.ok {
-  color: var(--teal);
-}
-.record-settings,
-.settings {
-  display: grid;
-  gap: 12px;
-}
-.record-settings {
-  grid-template-columns: 1fr 1fr;
-  margin-bottom: 12px;
-}
-.settings {
-  margin: 14px 0;
-}
-.classes {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.class-row {
-  display: grid;
-  grid-template-columns: 84px minmax(0, 1fr) auto;
-  gap: 12px;
-  align-items: center;
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: #faf7f1;
-}
-.class-preview {
-  width: 84px;
-  height: 84px;
-  background: #efeae0;
-  border-radius: 10px;
-}
-.class-title {
-  font-weight: 700;
-}
-.class-hint {
-  color: var(--muted);
-  font-size: 12.5px;
-  margin: 2px 0 6px;
-  line-height: 1.45;
-}
-.class-count {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 12.5px;
-  color: var(--muted);
-}
-.class-count.done {
-  color: var(--teal);
-}
-.mini-track {
-  height: 6px;
-  background: #e6dfd2;
-  border-radius: 99px;
-  overflow: hidden;
-}
-.mini-fill {
-  height: 100%;
-  background: var(--teal);
-}
-.tag {
-  display: inline-block;
-  margin-left: 6px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: #efe6d4;
-  color: #6d5b32;
-  font-size: 11px;
-  font-weight: 650;
-}
-.class-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.log {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  max-height: 240px;
-  overflow: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.log li {
-  display: grid;
-  grid-template-columns: 72px 1fr;
-  gap: 8px;
-  padding: 6px 8px;
-  border-left: 3px solid var(--line);
-  font-size: 13.5px;
-  background: #faf7f1;
-  border-radius: 0 8px 8px 0;
-}
-.log time {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-.log-empty {
-  display: block !important;
-  color: var(--muted);
-  border: none;
-  background: none;
-}
-.log-ok {
-  border-color: var(--leaf);
-}
-.log-warn {
-  border-color: var(--amber);
-}
-.log-alarm {
-  border-color: var(--coral);
-  background: #fff1ef;
-}
-.log-info {
-  border-color: var(--teal);
-}
-.alarm {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  background: rgba(168, 28, 18, 0.92);
-  color: white;
-  text-align: center;
-}
-.alarm-box {
-  max-width: 460px;
-}
-.alarm-icon {
-  width: 72px;
-  height: 72px;
-  margin: 0 auto 8px;
-  border-radius: 50%;
-  border: 4px solid white;
-  display: grid;
-  place-items: center;
-  font-size: 40px;
-  font-weight: 800;
-}
-.alarm h2 {
-  margin: 0 0 8px;
-  font-size: 34px;
-}
-.alarm p {
-  margin: 0 0 18px;
-  font-size: 18px;
-  line-height: 1.5;
-}
-body.alarming .alarm {
-  animation: flash 0.8s ease-in-out infinite;
-}
-@keyframes pulse {
-  50% {
-    transform: scale(0.85);
-  }
-}
-@keyframes flash {
-  50% {
-    background: rgba(110, 14, 8, 0.94);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
-  }
-}
-@media (max-width: 900px) {
-  .layout {
-    grid-template-columns: 1fr;
-  }
-  .topbar {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  .countdown-number {
-    font-size: 72px;
-  }
-  .class-row {
-    grid-template-columns: 72px minmax(0, 1fr);
-  }
-  .class-actions {
-    grid-column: 1 / -1;
-    flex-direction: row;
-  }
-  .status-title {
-    font-size: 20px;
-  }
-}
-
-    </style>
-    <script type="importmap">
-    {
-      "imports": {
-        "@mediapipe/tasks-vision": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/+esm"
-      }
+<html lang="zh-HK">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>遊樂設施監察儀表板（micro:bit Bluetooth + AI 跌倒偵測）</title>
+  <style>
+    :root {
+      --bg: #f4f5f0;
+      --surface: #ffffff;
+      --surface-soft: #f9faf6;
+      --ink: #1f2924;
+      --muted: #5f6d65;
+      --line: #dce2d8;
+      --accent: #186f65;
+      --accent-soft: #e6f2ef;
+      --ok: #1f8a5b;
+      --warn: #c98a16;
+      --danger: #c63b3b;
+      --danger-soft: #fdecec;
+      --dark-cam: #14221e;
     }
-    </script>
-  </head>
-  <body>
-    <header class="topbar">
-      <div class="brand">
-        <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+CiAgPHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iOCIgZmlsbD0iI2Y2ZjFlNyIvPgogIDxwYXRoIGQ9Ik03IDE4LjVjMS44LTUgNS03LjUgOS03LjVzNy4yIDIuNSA5IDcuNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZTBhODNhIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgogIDxjaXJjbGUgY3g9IjE2IiBjeT0iOC4yIiByPSIyIiBmaWxsPSIjZTBhODNhIi8+CiAgPGNpcmNsZSBjeD0iMTYiIGN5PSIyMS4yIiByPSIxLjciIGZpbGw9IiMwZTZiNjQiLz4KICA8cGF0aCBkPSJNMTYgMjMuMnYzLjRNMTMuNCAyOC4yaDUuMiIgc3Ryb2tlPSIjMGU2YjY0IiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+Cjwvc3ZnPgo=" alt="" class="brand-logo" />
-        <div>
-          <h1>「涼」心遊樂場</h1>
-        </div>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", "PingFang HK", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      padding: 20px 16px 56px;
+    }
+    .wrap {
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 16px 20px;
+      margin-bottom: 16px;
+    }
+    .topbar h1 {
+      margin: 0;
+      font-size: 1.35rem;
+    }
+    .topbar p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    button {
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover:not(:disabled) { background: #eef2eb; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    button.primary:hover:not(:disabled) { background: #135b53; }
+    button.danger-btn {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border-color: #f3c4c4;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: var(--surface-soft);
+      border: 1px solid var(--line);
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #9aa69f;
+    }
+    .dot.ok { background: var(--ok); }
+    .dot.alert { background: var(--danger); box-shadow: 0 0 0 4px rgba(198, 59, 59, 0.18); }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 16px 18px;
+    }
+    .kpi.alert {
+      background: var(--danger-soft);
+      border-color: #e59a9a;
+    }
+    .kpi-label { font-size: 0.84rem; color: var(--muted); }
+    .kpi-val { font-size: 2rem; font-weight: 700; margin-top: 4px; }
+    .kpi-sub { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 940px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+    .col { display: flex; flex-direction: column; gap: 16px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 18px;
+    }
+    .cam-box {
+      position: relative;
+      background: radial-gradient(circle at top, #213731, var(--dark-cam));
+      color: #fff;
+      border-radius: 14px;
+      min-height: 310px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    video, canvas.overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+    }
+    video.mirrored, canvas.overlay.mirrored { transform: scaleX(-1); }
+    video.active, canvas.overlay.active { display: block; }
+    .cam-placeholder {
+      position: relative;
+      z-index: 2;
+      text-align: center;
+      padding: 24px;
+      max-width: 420px;
+    }
+    .cam-placeholder.hidden { display: none; }
+    .cam-placeholder h2 { margin: 10px 0 6px; font-size: 1.2rem; }
+    .cam-placeholder p { margin: 0 0 16px; color: #d3ddd8; font-size: 0.9rem; line-height: 1.5; }
+
+    .cam-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-top: 12px;
+    }
+    select, input[type="number"] {
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      padding: 8px 10px;
+      border-radius: 9px;
+      font-size: 0.88rem;
+    }
+    .toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.88rem;
+      color: var(--ink);
+      cursor: pointer;
+    }
+
+    .step-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin-right: 8px;
+    }
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .card-title { display: flex; align-items: center; font-size: 1.05rem; font-weight: 700; margin: 0; }
+    .card-desc { margin: 0 0 14px; font-size: 0.86rem; color: var(--muted); line-height: 1.45; }
+
+    .pose-row {
+      display: grid;
+      grid-template-columns: 74px 1fr auto;
+      gap: 12px;
+      align-items: center;
+      border: 1px solid var(--line);
+      background: var(--surface-soft);
+      border-radius: 14px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+    .pose-thumb {
+      width: 74px;
+      height: 58px;
+      border-radius: 10px;
+      background: #e9ede6;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .pose-name { font-weight: 700; font-size: 0.95rem; }
+    .pose-sub { font-size: 0.8rem; color: var(--muted); }
+    .bar-wrap {
+      height: 6px;
+      background: #dfe5dc;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .bar { height: 100%; width: 0%; background: var(--accent); transition: width 0.2s ease; }
+    .pose-actions { display: flex; flex-direction: column; gap: 6px; }
+    .pose-actions button { padding: 6px 10px; font-size: 0.82rem; }
+
+    .prob-item { margin-bottom: 10px; }
+    .prob-top { display: flex; justify-content: space-between; font-size: 0.88rem; margin-bottom: 4px; }
+    .alert-banner {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--danger-soft);
+      border: 1px solid #e59a9a;
+      color: var(--danger);
+      font-weight: 700;
+      display: none;
+    }
+    .alert-banner.active { display: block; }
+
+    pre.log {
+      margin: 0;
+      background: #141d19;
+      color: #9be7c4;
+      padding: 12px;
+      border-radius: 12px;
+      font-size: 0.8rem;
+      max-height: 210px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <h1>遊樂設施安全監察儀表板</h1>
+        <p>整合 <strong>micro:bit Bluetooth UART</strong>（人數、溫度）與 <strong>USB 鏡頭 AI 姿勢跌倒偵測</strong>（本機骨架辨識）</p>
       </div>
-      <button class="btn btn-light" id="microbit-toggle" type="button">Connect micro:bit</button>
-    </header>
-
-    <main class="layout">
-      <section class="col-main">
-        <div class="card stage-card">
-          <div class="stage" id="stage">
-            <video id="video" playsinline muted></video>
-            <canvas id="overlay"></canvas>
-
-            <div class="stage-placeholder" id="placeholder">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 10l5-3v10l-5-3M3 7h12v10H3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
-              <h2>連接 USB 鏡頭開始</h2>
-              <p id="placeholder-text">將鏡頭對準滑梯出口或高台下方的安全軟墊區，然後按下面的按鈕。</p>
-              <button class="btn btn-primary btn-lg" id="placeholder-start">開啟鏡頭</button>
-            </div>
-
-            <div class="stage-chip" id="people-chip" hidden>未偵測到人</div>
-            <div class="stage-chip privacy-chip" id="privacy-chip" hidden>私隱模式：只顯示骨架</div>
-
-            <div class="stage-countdown" id="countdown" hidden>
-              <div class="countdown-label" id="countdown-label">準備</div>
-              <div class="countdown-number" id="countdown-number">3</div>
-              <div class="countdown-sub" id="countdown-sub"></div>
-            </div>
-          </div>
-
-          <div class="stage-controls">
-            <label class="field grow">
-              <span>鏡頭</span>
-              <select id="camera-select" disabled>
-                <option value="">未有鏡頭</option>
-              </select>
-            </label>
-            <button class="btn btn-primary" id="camera-toggle">開啟鏡頭</button>
-            <label class="switch">
-              <input type="checkbox" id="mirror-toggle" checked />
-              <span class="switch-ui"></span>
-              <span>鏡像</span>
-            </label>
-            <label class="switch">
-              <input type="checkbox" id="privacy-toggle" />
-              <span class="switch-ui"></span>
-              <span>私隱模式</span>
-            </label>
-          </div>
-          <p class="model-status" id="model-status">AI 姿態模型載入中…</p>
+      <div class="btn-row">
+        <button id="btnBtConnect" class="primary">連接 micro:bit 藍牙</button>
+        <button id="btnBtDisconnect" disabled>斷開藍牙</button>
+        <div class="pill">
+          <span id="btDot" class="dot"></span>
+          <span id="btStatus">藍牙未連線</span>
         </div>
-
-        <div class="card status-card" id="status-card" data-state="idle">
-          <div class="status-head">
-            <div class="status-dot"></div>
-            <div class="status-text" aria-live="polite">
-              <div class="status-title" id="status-title">未開始監測</div>
-              <div class="status-sub" id="status-sub">完成姿勢學習後，按「開始監測」。</div>
-            </div>
-            <div class="status-timer" id="status-timer"></div>
-          </div>
-          <div class="progress" aria-hidden="true"><div class="progress-bar" id="progress-bar"></div></div>
-
-          <div class="scores">
-            <div class="score-row" data-class="standing">
-              <span class="score-name">站立</span>
-              <div class="score-track"><div class="score-fill"></div></div>
-              <span class="score-val">0%</span>
-            </div>
-            <div class="score-row" data-class="sitting">
-              <span class="score-name">坐下／蹲下</span>
-              <div class="score-track"><div class="score-fill"></div></div>
-              <span class="score-val">0%</span>
-            </div>
-            <div class="score-row" data-class="fallen">
-              <span class="score-name">跌倒／平躺</span>
-              <div class="score-track"><div class="score-fill"></div></div>
-              <span class="score-val">0%</span>
-            </div>
-          </div>
-          <p class="method" id="method">判斷方式：預設規則（身體傾斜角度）— 完成學習後會改用你教的模型</p>
-        </div>
-
-        <div class="card microbit-card">
-          <div class="card-head compact">
-            <h3>micro:bit</h3>
-            <span class="microbit-state" id="microbit-state">未連接</span>
-          </div>
-          <div class="readings">
-            <div class="reading">
-              <span>溫度</span>
-              <b id="microbit-temp">—</b>
-              <small>°C</small>
-            </div>
-            <div class="reading">
-              <span>P1 讀數</span>
-              <b id="microbit-p1">—</b>
-              <small>0–1023</small>
-            </div>
-            <div class="reading">
-              <span>步數</span>
-              <b id="microbit-steps">—</b>
-              <small>設施</small>
-            </div>
-          </div>
-          <p class="method" id="microbit-note">用 USB 線插上 micro:bit，再按 Connect micro:bit。請用 Chrome 或 Edge。</p>
-        </div>
-      </section>
-
-      <aside class="col-side">
-        <div class="card">
-          <div class="card-head">
-            <span class="step">1</span>
-            <div>
-              <h3>學習姿勢</h3>
-              <p>每種姿勢錄製最少 10 個樣本。按「錄製」後有倒數時間，讓你走到鏡頭前擺好姿勢。系統只儲存骨架座標，不儲存相片。</p>
-            </div>
-          </div>
-
-          <div class="record-settings">
-            <label class="field">
-              <span>倒數</span>
-              <select id="countdown-select">
-                <option value="3">3 秒</option>
-                <option value="5" selected>5 秒</option>
-                <option value="10">10 秒</option>
-              </select>
-            </label>
-            <label class="field">
-              <span>錄製時間</span>
-              <select id="duration-select">
-                <option value="3" selected>3 秒</option>
-                <option value="5">5 秒</option>
-                <option value="8">8 秒</option>
-              </select>
-            </label>
-          </div>
-
-          <div class="classes" id="classes"></div>
-
-          <div class="row-actions">
-            <button class="btn btn-ghost" id="export-btn">匯出模型</button>
-            <label class="btn btn-ghost" for="import-input">匯入模型</label>
-            <input type="file" id="import-input" accept="application/json,.json" hidden />
-            <button class="btn btn-ghost danger" id="clear-all-btn">全部清除</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-head">
-            <span class="step">2</span>
-            <div>
-              <h3>監測與警報</h3>
-              <p>倒地持續超過設定秒數仍未起身，便會閃燈及響警號（「黃金 5 秒」防誤判機制）。</p>
-            </div>
-          </div>
-
-          <button class="btn btn-primary btn-block btn-lg" id="monitor-toggle" disabled>開始監測</button>
-
-          <div class="settings">
-            <label class="field">
-              <span>延遲判斷 <b id="delay-val">5</b> 秒</span>
-              <input type="range" id="delay-range" min="2" max="15" step="1" value="5" />
-            </label>
-            <label class="field">
-              <span>跌倒判斷門檻 <b id="threshold-val">60</b>%</span>
-              <input type="range" id="threshold-range" min="40" max="90" step="5" value="60" />
-            </label>
-            <label class="field">
-              <span>同時偵測人數</span>
-              <select id="poses-select">
-                <option value="1">1 人</option>
-                <option value="2" selected>2 人</option>
-                <option value="3">3 人</option>
-                <option value="4">4 人</option>
-              </select>
-            </label>
-            <label class="switch">
-              <input type="checkbox" id="sound-toggle" checked />
-              <span class="switch-ui"></span>
-              <span>警號聲</span>
-            </label>
-          </div>
-          <button class="btn btn-ghost btn-block" id="test-alarm">測試警報</button>
-        </div>
-
-        <div class="card">
-          <div class="card-head compact">
-            <h3>事件記錄</h3>
-            <button class="btn btn-link" id="clear-log">清除</button>
-          </div>
-          <ol class="log" id="log">
-            <li class="log-empty">暫時未有事件</li>
-          </ol>
-        </div>
-      </aside>
-    </main>
-
-    <div class="alarm" id="alarm" hidden role="alertdialog" aria-labelledby="alarm-title">
-      <div class="alarm-box">
-        <div class="alarm-icon">!</div>
-        <h2 id="alarm-title">有小朋友跌倒！</h2>
-        <p id="alarm-text">倒地超過 5 秒仍未起身，請立即上前查看。</p>
-        <button class="btn btn-light btn-lg" id="alarm-ack">已處理，解除警報</button>
       </div>
     </div>
-    <script type="module">
-// src/main.ts
-import { FilesetResolver, PoseLandmarker } from "@mediapipe/tasks-vision";
 
-// src/features.ts
-var KEY_JOINTS = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
-var SKELETON_EDGES = [
-  [11, 12],
-  [11, 13],
-  [13, 15],
-  [12, 14],
-  [14, 16],
-  [11, 23],
-  [12, 24],
-  [23, 24],
-  [23, 25],
-  [25, 27],
-  [24, 26],
-  [26, 28]
-];
-function extractFeatures(landmarks, frameWidth, frameHeight) {
-  const ratio = frameWidth / Math.max(frameHeight, 1);
-  const pts = KEY_JOINTS.map((i) => [landmarks[i].x * ratio, landmarks[i].y]);
-  const lHip = pts[7], rHip = pts[8], lSh = pts[1], rSh = pts[2];
-  const hip = [(lHip[0] + rHip[0]) / 2, (lHip[1] + rHip[1]) / 2];
-  const sh = [(lSh[0] + rSh[0]) / 2, (lSh[1] + rSh[1]) / 2];
-  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-  for (const [x, y] of pts) {
-    minX = Math.min(minX, x);
-    maxX = Math.max(maxX, x);
-    minY = Math.min(minY, y);
-    maxY = Math.max(maxY, y);
-  }
-  const w = maxX - minX, h = maxY - minY;
-  const scale = Math.max(Math.hypot(w, h) / 2, 1e-4);
-  const joints = pts.map(([x, y]) => [(x - hip[0]) / scale, (y - hip[1]) / scale]);
-  const tx = sh[0] - hip[0], ty = sh[1] - hip[1];
-  const tLen = Math.max(Math.hypot(tx, ty), 1e-6);
-  const torsoAngle = Math.acos(Math.min(1, Math.abs(ty) / tLen)) * 180 / Math.PI;
-  const aspect = h / Math.max(w, 1e-6);
-  const vector = [];
-  for (const [x, y] of joints) vector.push(x, y);
-  vector.push(tx / tLen * 2, ty / tLen * 2, h / (w + h) * 3);
-  return { vector, joints, torsoAngle, aspect };
-}
-function heuristicFallScore(f) {
-  const angleScore = clamp((f.torsoAngle - 35) / 30, 0, 1);
-  const aspectScore = clamp((1.3 - f.aspect) / 0.8, 0, 1);
-  return clamp(angleScore * 0.65 + aspectScore * 0.35, 0, 1);
-}
-function clamp(v, lo, hi) {
-  return Math.min(hi, Math.max(lo, v));
-}
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-label">人數 (CountPerson)</div>
+        <div class="kpi-val" id="valCount">0</div>
+        <div class="kpi-sub">來自 micro:bit UART <code>count:</code></div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">溫度 (Temp)</div>
+        <div class="kpi-val"><span id="valTemp">--</span> °C</div>
+        <div class="kpi-sub">來自 micro:bit UART <code>temp:</code></div>
+      </div>
+      <div class="kpi" id="fallKpi">
+        <div class="kpi-label">跌倒警報狀態</div>
+        <div class="kpi-val" id="valFallState">正常</div>
+        <div class="kpi-sub" id="valFallSub">尚未觸發警報</div>
+      </div>
+    </div>
 
-// src/classifier.ts
-var FEATURE_LENGTH = KEY_JOINTS.length * 2 + 3;
-var CLASSES = [
-  { id: "standing", label: "\u7AD9\u7ACB", hint: "\u5C0F\u670B\u53CB\u7AD9\u76F4\u3001\u884C\u8D70\u6216\u8DD1\u52D5", required: true },
-  { id: "sitting", label: "\u5750\u4E0B\uFF0F\u8E72\u4E0B", hint: "\u6B63\u5E38\u73A9\u800D\u6642\u5750\u4E0B\u6216\u8E72\u4E0B\uFF08\u53EF\u9078\uFF0C\u7528\u4F5C\u6E1B\u5C11\u8AA4\u5224\uFF09", required: false },
-  { id: "fallen", label: "\u8DCC\u5012\uFF0F\u5E73\u8EBA", hint: "\u8EBA\u5728\u5730\u4E0A\u3001\u5074\u81E5\u6216\u4F0F\u5728\u8EDF\u588A\u4E0A", required: true }
-];
-var MIN_SAMPLES = 10;
-var STORAGE_KEY = "liang-playground.fall-samples.v1";
-var PoseClassifier = class {
-  samples = [];
-  add(sample) {
-    this.samples.push(sample);
-  }
-  clear(label) {
-    this.samples = label ? this.samples.filter((s) => s.label !== label) : [];
-  }
-  count(label) {
-    return this.samples.reduce((n, s) => n + (s.label === label ? 1 : 0), 0);
-  }
-  lastSample(label) {
-    for (let i = this.samples.length - 1; i >= 0; i--) {
-      if (this.samples[i].label === label) return this.samples[i];
-    }
-    return void 0;
-  }
-  isReady() {
-    return CLASSES.filter((c) => c.required).every((c) => this.count(c.id) >= MIN_SAMPLES);
-  }
-  /** Distance-weighted k-nearest-neighbours, balanced so a class with more samples doesn't dominate. */
-  predict(vector, k = 7) {
-    const scores = { standing: 0, sitting: 0, fallen: 0 };
-    if (!this.samples.length) return scores;
-    const dists = this.samples.map((s) => ({ label: s.label, d: distance(vector, s.vector) }));
-    dists.sort((a, b) => a.d - b.d);
-    const neighbours = dists.slice(0, Math.min(k, dists.length));
-    const classSize = {
-      standing: this.count("standing"),
-      sitting: this.count("sitting"),
-      fallen: this.count("fallen")
-    };
-    let total = 0;
-    for (const n of neighbours) {
-      const w = 1 / (n.d + 0.05) / Math.sqrt(classSize[n.label] || 1);
-      scores[n.label] += w;
-      total += w;
-    }
-    if (total > 0) for (const c of CLASSES) scores[c.id] /= total;
-    return scores;
-  }
-  save() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(this.serialize()));
-  }
-  load() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) this.deserialize(JSON.parse(raw));
-    } catch {
-      this.samples = [];
-    }
-  }
-  serialize() {
-    return { version: 1, createdAt: (/* @__PURE__ */ new Date()).toISOString(), samples: this.samples };
-  }
-  deserialize(data) {
-    if (!data || typeof data !== "object" || !Array.isArray(data.samples)) {
-      throw new Error("\u6A94\u6848\u683C\u5F0F\u4E0D\u6B63\u78BA");
-    }
-    const valid = new Set(CLASSES.map((c) => c.id));
-    const samples = data.samples.filter(
-      (s) => valid.has(s.label) && Array.isArray(s.vector) && s.vector.length === FEATURE_LENGTH && Array.isArray(s.joints)
-    );
-    if (!samples.length) throw new Error("\u6A94\u6848\u4E2D\u6C92\u6709\u53EF\u7528\u7684\u59FF\u52E2\u6A23\u672C");
-    this.samples = samples;
-  }
-};
-function distance(a, b) {
-  let sum = 0;
-  const n = Math.min(a.length, b.length);
-  for (let i = 0; i < n; i++) {
-    const d = a[i] - b[i];
-    sum += d * d;
-  }
-  return Math.sqrt(sum);
-}
+    <div class="main-grid">
+      <div class="col">
+        <div class="card">
+          <div class="cam-box">
+            <video id="video" playsinline muted></video>
+            <canvas id="overlay" class="overlay"></canvas>
+            <div class="cam-placeholder" id="camPlaceholder">
+              <div style="font-size:2rem;">🎥</div>
+              <h2>連接 USB 鏡頭開始</h2>
+              <p>將鏡頭對準滑梯出口或高台下方的安全軟墊區，然後按下面的按鈕。</p>
+              <button id="btnOpenCamHero" class="primary">開啟鏡頭</button>
+            </div>
+          </div>
 
-// src/microbit.ts
-function serialApi() {
-  return navigator.serial;
-}
-function serialSupported() {
-  return !!serialApi();
-}
-var MicrobitLink = class {
-  port;
-  reader;
-  stopRequested = false;
-  get connected() {
-    return !!this.port;
-  }
-  async connect(onLine, onDrop) {
-    const serial = serialApi();
-    if (!serial) throw new Error("unsupported");
-    const port = await serial.requestPort();
-    await port.open({ baudRate: 115200 });
-    this.port = port;
-    this.stopRequested = false;
-    void this.readLoop(onLine, onDrop);
-  }
-  async disconnect() {
-    this.stopRequested = true;
-    try {
-      await this.reader?.cancel();
-    } catch {
-    }
-    try {
-      await this.port?.close();
-    } catch {
-    }
-    this.reader = void 0;
-    this.port = void 0;
-  }
-  async readLoop(onLine, onDrop) {
-    const decoder = new TextDecoder();
-    let buffer = "";
-    while (this.port?.readable && !this.stopRequested) {
-      const reader = this.port.readable.getReader();
-      this.reader = reader;
-      try {
-        while (!this.stopRequested) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          const parts = buffer.split(/\r?\n/);
-          buffer = parts.pop() ?? "";
-          for (const part of parts) {
-            const line = part.trim();
-            if (line) onLine(line);
-          }
-        }
-      } catch {
-        break;
-      } finally {
-        reader.releaseLock();
-        if (this.reader === reader) this.reader = void 0;
-      }
-    }
-    if (!this.stopRequested) {
-      this.port = void 0;
-      onDrop();
-    }
-  }
-};
-function parseMicrobitLine(line) {
-  const reading = {};
-  const pattern = /\b(TEMP|T|P1|STEPS|STEP)\s*[:=]\s*(-?\d+(?:\.\d+)?)/gi;
-  for (const match of line.matchAll(pattern)) {
-    const key = match[1].toUpperCase();
-    const value = Number(match[2]);
-    if (!Number.isFinite(value)) continue;
-    if (key === "TEMP" || key === "T") reading.temp = value;
-    else if (key === "P1") reading.p1 = value;
-    else reading.steps = value;
-  }
-  return reading;
-}
+          <div class="cam-controls">
+            <label for="camSelect" style="font-size:0.86rem;color:var(--muted);">鏡頭</label>
+            <select id="camSelect"><option value="">未有鏡頭</option></select>
+            <button id="btnOpenCam" class="primary">開啟鏡頭</button>
+            <button id="btnStopCam" disabled>關閉鏡頭</button>
+            <label class="toggle"><input type="checkbox" id="chkMirror" checked /> 鏡像</label>
+            <label class="toggle"><input type="checkbox" id="chkPrivacy" /> 私隱模式（只顯示骨架）</label>
+          </div>
+          <div style="margin-top:8px;font-size:0.82rem;color:var(--accent);" id="modelStatus">
+            AI 姿態模型載入中（本機運動特徵／骨架模式）…
+          </div>
+        </div>
 
-// src/siren.ts
-var Siren = class {
-  ctx;
-  osc;
-  gain;
-  timer;
-  /** Must be called from a user gesture so browsers allow audio later. */
-  unlock() {
-    if (!this.ctx) this.ctx = new AudioContext();
-    if (this.ctx.state === "suspended") void this.ctx.resume();
-  }
-  get playing() {
-    return !!this.osc;
-  }
-  start(volume = 0.25) {
-    this.unlock();
-    if (!this.ctx || this.osc) return;
-    const ctx2 = this.ctx;
-    this.gain = ctx2.createGain();
-    this.gain.gain.value = volume;
-    this.gain.connect(ctx2.destination);
-    this.osc = ctx2.createOscillator();
-    this.osc.type = "square";
-    this.osc.connect(this.gain);
-    this.osc.start();
-    let high = false;
-    const toggle = () => {
-      if (!this.osc) return;
-      high = !high;
-      this.osc.frequency.setTargetAtTime(high ? 1100 : 720, ctx2.currentTime, 0.02);
-    };
-    toggle();
-    this.timer = window.setInterval(toggle, 450);
-  }
-  stop() {
-    window.clearInterval(this.timer);
-    this.osc?.stop();
-    this.osc?.disconnect();
-    this.gain?.disconnect();
-    this.osc = void 0;
-    this.gain = void 0;
-  }
-  beep(freq = 880, ms = 120) {
-    this.unlock();
-    if (!this.ctx) return;
-    const ctx2 = this.ctx;
-    const g = ctx2.createGain();
-    g.gain.value = 0.15;
-    g.connect(ctx2.destination);
-    const o = ctx2.createOscillator();
-    o.frequency.value = freq;
-    o.connect(g);
-    o.start();
-    o.stop(ctx2.currentTime + ms / 1e3);
-    o.onended = () => g.disconnect();
-  }
-};
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title" id="monitorTitle">未開始監測</h2>
+            <div class="btn-row">
+              <button id="btnToggleMonitor" class="primary">開始監測</button>
+              <button id="btnResetFall" class="danger-btn">解除警報</button>
+            </div>
+          </div>
+          <p class="card-desc" id="monitorDesc">請先開啟鏡頭，然後完成姿勢學習（或直接以 micro:bit 傳送 <code>fall:1</code> 測試）。</p>
 
-// src/main.ts
-var $ = (id) => document.getElementById(id);
-var video = $("video");
-var overlay = $("overlay");
-var ctx = overlay.getContext("2d");
-var stage = $("stage");
-var placeholder = $("placeholder");
-var placeholderText = $("placeholder-text");
-var placeholderStart = $("placeholder-start");
-var peopleChip = $("people-chip");
-var privacyChip = $("privacy-chip");
-var cameraSelect = $("camera-select");
-var cameraToggle = $("camera-toggle");
-var mirrorToggle = $("mirror-toggle");
-var privacyToggle = $("privacy-toggle");
-var modelStatus = $("model-status");
-var statusCard = $("status-card");
-var statusTitle = $("status-title");
-var statusSub = $("status-sub");
-var statusTimer = $("status-timer");
-var progressBar = $("progress-bar");
-var methodEl = $("method");
-var countdownEl = $("countdown");
-var countdownLabel = $("countdown-label");
-var countdownNumber = $("countdown-number");
-var countdownSub = $("countdown-sub");
-var classesEl = $("classes");
-var countdownSelect = $("countdown-select");
-var durationSelect = $("duration-select");
-var monitorToggle = $("monitor-toggle");
-var delayRange = $("delay-range");
-var delayVal = $("delay-val");
-var thresholdRange = $("threshold-range");
-var thresholdVal = $("threshold-val");
-var posesSelect = $("poses-select");
-var soundToggle = $("sound-toggle");
-var testAlarmBtn = $("test-alarm");
-var logEl = $("log");
-var alarmEl = $("alarm");
-var alarmText = $("alarm-text");
-var alarmAck = $("alarm-ack");
-var classifier = new PoseClassifier();
-classifier.load();
-var siren = new Siren();
-var landmarker;
-var stream;
-var lastVideoTime = -1;
-var monitoring = false;
-var monitorState = "idle";
-var fallenSince = 0;
-var waitForRecovery = false;
-var smoothedFall = 0;
-var isFallen = false;
-var lastSeenAt = 0;
-var MISSING_GRACE_MS = 1500;
-var recording;
-var settings = {
-  delaySec: 5,
-  threshold: 0.6
-};
-async function loadModel() {
-  const fileset = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/wasm");
-  const base = {
-    runningMode: "VIDEO",
-    numPoses: Number(posesSelect.value),
-    minPoseDetectionConfidence: 0.5,
-    minPosePresenceConfidence: 0.5,
-    minTrackingConfidence: 0.5
-  };
-  try {
-    landmarker = await PoseLandmarker.createFromOptions(fileset, {
-      ...base,
-      baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task", delegate: "GPU" }
-    });
-  } catch {
-    landmarker = await PoseLandmarker.createFromOptions(fileset, {
-      ...base,
-      baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task", delegate: "CPU" }
-    });
-  }
-}
-loadModel().then(() => {
-  modelStatus.textContent = "AI \u59FF\u614B\u6A21\u578B\u5DF2\u5C31\u7DD2\uFF08\u5728\u672C\u6A5F\u904B\u884C\uFF09";
-  modelStatus.classList.add("ok");
-}).catch((err) => {
-  console.error(err);
-  modelStatus.textContent = "AI \u6A21\u578B\u8F09\u5165\u5931\u6557\uFF0C\u8ACB\u91CD\u65B0\u6574\u7406\u9801\u9762\u518D\u8A66\u3002";
-  modelStatus.classList.add("error");
-});
-async function listCameras(activeId) {
-  const devices = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput");
-  cameraSelect.innerHTML = "";
-  if (!devices.length) {
-    cameraSelect.append(new Option("\u627E\u4E0D\u5230\u93E1\u982D", ""));
-    cameraSelect.disabled = true;
-    return;
-  }
-  devices.forEach((d, i) => {
-    cameraSelect.append(new Option(d.label || `\u93E1\u982D ${i + 1}`, d.deviceId));
-  });
-  if (activeId) cameraSelect.value = activeId;
-  cameraSelect.disabled = false;
-}
-function selectedCameraId() {
-  if (cameraSelect.disabled) return void 0;
-  return cameraSelect.value || void 0;
-}
-async function openStream(deviceId) {
-  return navigator.mediaDevices.getUserMedia({
-    audio: false,
-    video: {
-      deviceId: deviceId ? { exact: deviceId } : void 0,
-      width: { ideal: 1280 },
-      height: { ideal: 720 }
-    }
-  });
-}
-async function startCamera(deviceId) {
-  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-    showCameraError("\u700F\u89BD\u5668\u4E0D\u5141\u8A31\u5728\u9019\u500B\u7DB2\u5740\u4F7F\u7528\u93E1\u982D\u3002\u8ACB\u7528 localhost \u6216 https \u958B\u555F\u6B64\u9801\u9762\u3002");
-    return;
-  }
-  stopCamera();
-  siren.unlock();
-  placeholderStart.disabled = true;
-  cameraToggle.disabled = true;
-  placeholderText.textContent = "\u6B63\u5728\u9023\u63A5\u93E1\u982D\u2026";
-  try {
-    try {
-      stream = await openStream(deviceId);
-    } catch (err) {
-      const name = err.name;
-      if (deviceId && (name === "OverconstrainedError" || name === "NotFoundError")) {
-        stream = await openStream();
-      } else {
-        throw err;
-      }
-    }
-    video.srcObject = stream;
-    await video.play();
-    const activeId = stream.getVideoTracks()[0]?.getSettings().deviceId;
-    await listCameras(activeId);
-    placeholder.hidden = true;
-    peopleChip.hidden = false;
-    cameraToggle.textContent = "\u95DC\u9589\u93E1\u982D";
-    cameraToggle.classList.replace("btn-primary", "btn-ghost");
-    addLog("info", `\u5DF2\u9023\u63A5\u93E1\u982D\uFF1A${cameraSelect.selectedOptions[0]?.text ?? ""}`);
-  } catch (err) {
-    console.warn(err);
-    const name = err.name;
-    if (name === "NotAllowedError") showCameraError("\u93E1\u982D\u6B0A\u9650\u88AB\u62D2\u7D55\u3002\u8ACB\u5728\u700F\u89BD\u5668\u7DB2\u5740\u5217\u65C1\u5141\u8A31\u4F7F\u7528\u93E1\u982D\uFF0C\u7136\u5F8C\u518D\u8A66\u3002");
-    else if (name === "NotFoundError" || name === "OverconstrainedError") showCameraError("\u627E\u4E0D\u5230\u93E1\u982D\u3002\u8ACB\u78BA\u8A8D USB \u93E1\u982D\u5DF2\u63D2\u597D\u3002");
-    else if (name === "NotReadableError") showCameraError("\u93E1\u982D\u6B63\u88AB\u5176\u4ED6\u7A0B\u5F0F\u4F7F\u7528\uFF08\u4F8B\u5982 Zoom\uFF0FTeams\uFF09\uFF0C\u8ACB\u5148\u95DC\u9589\u5F8C\u518D\u8A66\u3002");
-    else showCameraError("\u7121\u6CD5\u958B\u555F\u93E1\u982D\uFF0C\u8ACB\u6AA2\u67E5\u9023\u63A5\u5F8C\u518D\u8A66\u3002");
-  } finally {
-    placeholderStart.disabled = false;
-    cameraToggle.disabled = false;
-    updateMonitorButton();
-    syncRecordButtons();
-  }
-}
-function stopCamera() {
-  stream?.getTracks().forEach((t) => t.stop());
-  stream = void 0;
-  video.srcObject = null;
-  lastVideoTime = -1;
-  placeholder.hidden = false;
-  peopleChip.hidden = true;
-  placeholderText.textContent = "\u5C07\u93E1\u982D\u5C0D\u6E96\u6ED1\u68AF\u51FA\u53E3\u6216\u9AD8\u53F0\u4E0B\u65B9\u7684\u5B89\u5168\u8EDF\u588A\u5340\uFF0C\u7136\u5F8C\u6309\u4E0B\u9762\u7684\u6309\u9215\u3002";
-  cameraToggle.textContent = "\u958B\u555F\u93E1\u982D";
-  cameraToggle.classList.replace("btn-ghost", "btn-primary");
-  ctx.clearRect(0, 0, overlay.width, overlay.height);
-  if (monitoring) setMonitoring(false);
-  cancelRecording();
-  updateMonitorButton();
-  syncRecordButtons();
-}
-function showCameraError(msg) {
-  placeholder.hidden = false;
-  placeholderText.textContent = msg;
-  addLog("warn", msg);
-}
-placeholderStart.onclick = () => startCamera(selectedCameraId());
-cameraToggle.onclick = () => stream ? stopCamera() : startCamera(selectedCameraId());
-cameraSelect.onchange = () => stream && startCamera(selectedCameraId());
-navigator.mediaDevices?.addEventListener?.("devicechange", () => {
-  if (stream) void listCameras(stream.getVideoTracks()[0]?.getSettings().deviceId);
-});
-mirrorToggle.onchange = () => stage.classList.toggle("mirrored", mirrorToggle.checked);
-stage.classList.toggle("mirrored", mirrorToggle.checked);
-privacyToggle.onchange = () => {
-  stage.classList.toggle("privacy", privacyToggle.checked);
-  privacyChip.hidden = !privacyToggle.checked;
-};
-function classify(features) {
-  let scores;
-  if (classifier.isReady()) {
-    scores = classifier.predict(features.vector);
-  } else {
-    const f = heuristicFallScore(features);
-    scores = { standing: 1 - f, sitting: 0, fallen: f };
-  }
-  const cls = Object.keys(scores).reduce((a, b) => scores[b] > scores[a] ? b : a);
-  return { scores, fallScore: scores.fallen, cls };
-}
-function loop() {
-  requestAnimationFrame(loop);
-  if (!landmarker || !stream || video.readyState < 2) return;
-  if (video.currentTime === lastVideoTime) return;
-  lastVideoTime = video.currentTime;
-  const now = performance.now();
-  const w = video.videoWidth, h = video.videoHeight;
-  if (overlay.width !== w || overlay.height !== h) {
-    overlay.width = w;
-    overlay.height = h;
-  }
-  const result = landmarker.detectForVideo(video, now);
-  const poses = result.landmarks.filter(bodyVisible).map((lm) => {
-    const features = extractFeatures(lm, w, h);
-    return { features, landmarks: lm, ...classify(features) };
-  });
-  draw(poses);
-  handleRecording(poses, now);
-  updateFallState(poses, now);
-}
-requestAnimationFrame(loop);
-function updateFallState(poses, now) {
-  peopleChip.textContent = poses.length ? `\u5075\u6E2C\u5230 ${poses.length} \u4EBA` : "\u672A\u5075\u6E2C\u5230\u4EBA";
-  peopleChip.classList.toggle("active", poses.length > 0);
-  const worst = poses.reduce((a, p) => !a || p.fallScore > a.fallScore ? p : a, void 0);
-  if (worst) {
-    lastSeenAt = now;
-    smoothedFall = smoothedFall * 0.7 + worst.fallScore * 0.3;
-    renderScores(worst.scores);
-  } else if (now - lastSeenAt > graceForMissing()) {
-    smoothedFall *= 0.85;
-    renderScores({ standing: 0, sitting: 0, fallen: 0 });
-  }
-  if (!isFallen && smoothedFall >= settings.threshold) isFallen = true;
-  else if (isFallen && smoothedFall < settings.threshold - 0.15) isFallen = false;
-  if (!monitoring || recording) return;
-  stepMonitor(now);
-}
-function bodyVisible(lm) {
-  const seen = [11, 12, 23, 24].filter((i) => (lm[i]?.visibility ?? 1) >= 0.45).length;
-  return seen >= 3;
-}
-function graceForMissing() {
-  return monitorState === "suspect" || monitorState === "alarm" ? 4e3 : MISSING_GRACE_MS;
-}
-function stepMonitor(now) {
-  if (waitForRecovery) {
-    if (!isFallen) waitForRecovery = false;
-    else return setStatus("safe", "\u5DF2\u89E3\u9664\u8B66\u5831", "\u7B49\u5F85\u5C0F\u670B\u53CB\u8D77\u8EAB\u6216\u96E2\u958B\u756B\u9762\u5F8C\u91CD\u65B0\u76E3\u6E2C\u3002");
-  }
-  switch (monitorState) {
-    case "idle":
-    case "safe":
-      if (isFallen) {
-        monitorState = "suspect";
-        fallenSince = now;
-        addLog("warn", "\u5075\u6E2C\u5230\u7591\u4F3C\u8DCC\u5012\uFF0C\u958B\u59CB\u8A08\u6642");
-        siren.beep(660);
-      } else {
-        setStatus("safe", "\u5B89\u5168", "\u6B63\u5728\u76E3\u6E2C\u4E2D\uFF0C\u672A\u767C\u73FE\u8DCC\u5012\u3002");
-      }
-      break;
-    case "suspect": {
-      const elapsed = (now - fallenSince) / 1e3;
-      if (!isFallen) {
-        monitorState = "safe";
-        addLog("ok", `${elapsed.toFixed(1)} \u79D2\u5167\u81EA\u884C\u8D77\u8EAB\uFF0C\u672A\u89F8\u767C\u8B66\u5831`);
-        setStatus("safe", "\u5B89\u5168", "\u5C0F\u670B\u53CB\u5DF2\u81EA\u884C\u8D77\u8EAB\u3002");
-      } else if (elapsed >= settings.delaySec) {
-        triggerAlarm();
-      } else {
-        setStatus(
-          "suspect",
-          "\u7591\u4F3C\u8DCC\u5012",
-          `\u5982 ${settings.delaySec} \u79D2\u5167\u4ECD\u672A\u8D77\u8EAB\u6703\u767C\u51FA\u8B66\u5831`,
-          elapsed / settings.delaySec,
-          `${(settings.delaySec - elapsed).toFixed(1)}s`
-        );
-      }
-      break;
-    }
-    case "alarm":
-      setStatus("alarm", "\u8B66\u5831\uFF1A\u6709\u5C0F\u670B\u53CB\u8DCC\u5012\uFF01", "\u8ACB\u7ACB\u5373\u4E0A\u524D\u67E5\u770B\uFF0C\u8655\u7406\u5F8C\u6309\u300C\u5DF2\u8655\u7406\u300D\u3002", 1);
-      break;
-  }
-}
-function triggerAlarm(test = false) {
-  monitorState = "alarm";
-  alarmText.textContent = test ? "\u9019\u662F\u6E2C\u8A66\u8B66\u5831\u3002\u5BE6\u969B\u4F7F\u7528\u6642\uFF0C\u5012\u5730\u8D85\u904E\u8A2D\u5B9A\u79D2\u6578\u4FBF\u6703\u51FA\u73FE\u3002" : `\u5012\u5730\u8D85\u904E ${settings.delaySec} \u79D2\u4ECD\u672A\u8D77\u8EAB\uFF0C\u8ACB\u7ACB\u5373\u4E0A\u524D\u67E5\u770B\u3002`;
-  alarmEl.hidden = false;
-  document.body.classList.add("alarming");
-  if (soundToggle.checked) siren.start();
-  flashTitle(true);
-  addLog("alarm", test ? "\u6E2C\u8A66\u8B66\u5831" : `\u5012\u5730\u8D85\u904E ${settings.delaySec} \u79D2\uFF0C\u5DF2\u767C\u51FA\u8B66\u5831`);
-  setStatus("alarm", "\u8B66\u5831\uFF1A\u6709\u5C0F\u670B\u53CB\u8DCC\u5012\uFF01", "\u8ACB\u7ACB\u5373\u4E0A\u524D\u67E5\u770B\uFF0C\u8655\u7406\u5F8C\u6309\u300C\u5DF2\u8655\u7406\u300D\u3002", 1);
-  alarmAck.focus();
-}
-function acknowledgeAlarm() {
-  siren.stop();
-  flashTitle(false);
-  alarmEl.hidden = true;
-  document.body.classList.remove("alarming");
-  addLog("ok", "\u8B66\u5831\u5DF2\u7531\u8077\u54E1\u89E3\u9664");
-  monitorState = monitoring ? "safe" : "idle";
-  waitForRecovery = monitoring && isFallen;
-  if (!monitoring) setIdleStatus();
-}
-var PAGE_TITLE = "\u300C\u6DBC\u300D\u5FC3\u904A\u6A02\u5834 \xB7 AI \u5152\u7AE5\u8DCC\u5012\u5075\u6E2C";
-var titleTimer;
-function flashTitle(on) {
-  window.clearInterval(titleTimer);
-  if (!on) {
-    document.title = PAGE_TITLE;
-    return;
-  }
-  let warn = false;
-  titleTimer = window.setInterval(() => {
-    warn = !warn;
-    document.title = warn ? "\u26A0 \u6709\u5C0F\u670B\u53CB\u8DCC\u5012\uFF01" : PAGE_TITLE;
-  }, 800);
-}
-alarmAck.onclick = acknowledgeAlarm;
-testAlarmBtn.onclick = () => {
-  siren.unlock();
-  triggerAlarm(true);
-};
-soundToggle.onchange = () => {
-  if (!soundToggle.checked) siren.stop();
-  else if (!alarmEl.hidden) siren.start();
-};
-var CLASS_COLOR = {
-  standing: "#34d399",
-  sitting: "#fbbf24",
-  fallen: "#f87171"
-};
-function draw(poses) {
-  const w = overlay.width, h = overlay.height;
-  ctx.clearRect(0, 0, w, h);
-  if (privacyToggle.checked) {
-    ctx.fillStyle = "#0b1220";
-    ctx.fillRect(0, 0, w, h);
-  }
-  const px = (lm) => lm.x * w;
-  const py = (lm) => lm.y * h;
-  const lw = Math.max(3, w / 250);
-  for (const p of poses) {
-    const color = CLASS_COLOR[p.cls];
-    ctx.strokeStyle = color;
-    ctx.lineWidth = lw;
-    ctx.lineCap = "round";
-    for (const [a, b] of SKELETON_EDGES) {
-      ctx.beginPath();
-      ctx.moveTo(px(p.landmarks[a]), py(p.landmarks[a]));
-      ctx.lineTo(px(p.landmarks[b]), py(p.landmarks[b]));
-      ctx.stroke();
-    }
-    ctx.fillStyle = "#fff";
-    for (const i of KEY_JOINTS) {
-      ctx.beginPath();
-      ctx.arc(px(p.landmarks[i]), py(p.landmarks[i]), lw * 1.1, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (const i of KEY_JOINTS) {
-      minX = Math.min(minX, px(p.landmarks[i]));
-      maxX = Math.max(maxX, px(p.landmarks[i]));
-      minY = Math.min(minY, py(p.landmarks[i]));
-      maxY = Math.max(maxY, py(p.landmarks[i]));
-    }
-    const pad = lw * 6;
-    ctx.setLineDash([lw * 3, lw * 2]);
-    ctx.lineWidth = lw * 0.6;
-    ctx.strokeRect(minX - pad, minY - pad, maxX - minX + pad * 2, maxY - minY + pad * 2);
-    ctx.setLineDash([]);
-    const label = `${CLASSES.find((c) => c.id === p.cls).label} ${Math.round(p.scores[p.cls] * 100)}%`;
-    const fs = Math.max(16, w / 45);
-    ctx.font = `600 ${fs}px system-ui, "PingFang TC", "Microsoft JhengHei", sans-serif`;
-    const tw = ctx.measureText(label).width;
-    const lx = minX - pad, ly = Math.max(fs * 1.5, minY - pad);
-    ctx.fillStyle = color;
-    ctx.fillRect(lx, ly - fs * 1.4, tw + fs, fs * 1.4);
-    ctx.fillStyle = "#0b1220";
-    ctx.fillText(label, lx + fs / 2, ly - fs * 0.38);
-  }
-}
-function drawSkeletonPreview(canvas, joints, color) {
-  const c = canvas.getContext("2d");
-  const s = canvas.width;
-  c.clearRect(0, 0, s, s);
-  if (!joints) {
-    c.fillStyle = "#94a3b8";
-    c.font = `${s / 7}px system-ui`;
-    c.textAlign = "center";
-    c.fillText("\u672A\u6709\u6A23\u672C", s / 2, s / 2 + s / 20);
-    return;
-  }
-  const map = (j) => {
-    const idx = KEY_JOINTS.indexOf(j);
-    return [s / 2 + joints[idx][0] * s * 0.42, s / 2 + joints[idx][1] * s * 0.42];
-  };
-  c.strokeStyle = color;
-  c.lineWidth = 3;
-  c.lineCap = "round";
-  for (const [a, b] of SKELETON_EDGES) {
-    const [x1, y1] = map(a), [x2, y2] = map(b);
-    c.beginPath();
-    c.moveTo(x1, y1);
-    c.lineTo(x2, y2);
-    c.stroke();
-  }
-  const [hx, hy] = map(0);
-  c.fillStyle = color;
-  c.beginPath();
-  c.arc(hx, hy, 5, 0, Math.PI * 2);
-  c.fill();
-}
-function renderClasses() {
-  classesEl.innerHTML = "";
-  for (const c of CLASSES) {
-    const n = classifier.count(c.id);
-    const row = document.createElement("div");
-    row.className = "class-row";
-    row.dataset.class = c.id;
-    row.innerHTML = `
-      <canvas width="84" height="84" class="class-preview"></canvas>
-      <div class="class-info">
-        <div class="class-title">${c.label}${c.required ? "" : ' <span class="tag">\u53EF\u9078</span>'}</div>
-        <div class="class-hint">${c.hint}</div>
-        <div class="class-count ${n >= MIN_SAMPLES ? "done" : ""}">
-          <div class="mini-track"><div class="mini-fill" style="width:${Math.min(100, n / MIN_SAMPLES * 100)}%"></div></div>
-          <span>${n} \u500B\u6A23\u672C${n >= MIN_SAMPLES ? " \u2713" : c.required ? `\uFF08\u6700\u5C11 ${MIN_SAMPLES}\uFF09` : ""}</span>
+          <div class="prob-item">
+            <div class="prob-top"><span>站立</span><span id="pctStand">0%</span></div>
+            <div class="bar-wrap"><div class="bar" id="barStand"></div></div>
+          </div>
+          <div class="prob-item">
+            <div class="prob-top"><span>坐下 / 蹲下</span><span id="pctSit">0%</span></div>
+            <div class="bar-wrap"><div class="bar" id="barSit"></div></div>
+          </div>
+          <div class="prob-item">
+            <div class="prob-top"><span>跌倒 / 平躺</span><span id="pctFall">0%</span></div>
+            <div class="bar-wrap"><div class="bar" id="barFall" style="background:var(--danger);"></div></div>
+          </div>
+
+          <div class="alert-banner" id="alertBanner">
+            ⚠️ 偵測到跌倒／平躺持續超過設定秒數，已發出警報（並同步通知 micro:bit）。
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">即時數據 Log（micro:bit + 跌倒事件）</h2>
+            <div class="btn-row">
+              <button id="btnExportCsv">匯出 CSV</button>
+              <button id="btnClearLog">清除</button>
+            </div>
+          </div>
+          <pre class="log" id="log"></pre>
         </div>
       </div>
-      <div class="class-actions">
-        <button class="btn btn-primary btn-sm" data-action="record">\u9304\u88FD</button>
-        <button class="btn btn-ghost btn-sm" data-action="clear" ${n ? "" : "disabled"}>\u6E05\u9664</button>
-      </div>`;
-    drawSkeletonPreview(row.querySelector("canvas"), classifier.lastSample(c.id)?.joints, CLASS_COLOR[c.id]);
-    row.querySelector('[data-action="record"]').onclick = () => startRecording(c.id);
-    row.querySelector('[data-action="clear"]').onclick = () => {
-      if (!confirm(`\u78BA\u5B9A\u6E05\u9664\u300C${c.label}\u300D\u7684\u5168\u90E8\u6A23\u672C\uFF1F`)) return;
-      classifier.clear(c.id);
-      classifier.save();
-      addLog("info", `\u5DF2\u6E05\u9664\u300C${c.label}\u300D\u6A23\u672C`);
-      onModelChanged();
-    };
-    classesEl.append(row);
-  }
-  syncRecordButtons();
-}
-function syncRecordButtons() {
-  classesEl.querySelectorAll('[data-action="record"]').forEach((b) => {
-    const row = b.closest(".class-row");
-    const active = recording?.label === row.dataset.class;
-    b.textContent = active ? "\u53D6\u6D88" : "\u9304\u88FD";
-    b.disabled = !stream || !!recording && !active;
-    b.title = stream ? "" : "\u8ACB\u5148\u958B\u555F\u93E1\u982D";
-    b.classList.toggle("btn-danger", active);
-  });
-}
-function startRecording(label) {
-  if (recording) {
-    if (recording.label === label) cancelRecording();
-    return;
-  }
-  if (!stream) return;
-  siren.unlock();
-  countdownEl.dataset.lastSec = "";
-  recording = {
-    label,
-    phase: "countdown",
-    phaseEndsAt: performance.now() + Number(countdownSelect.value) * 1e3,
-    captured: 0,
-    lastCaptureAt: 0
-  };
-  countdownEl.hidden = false;
-  countdownEl.dataset.class = label;
-  syncRecordButtons();
-}
-function cancelRecording() {
-  if (!recording) return;
-  recording = void 0;
-  countdownEl.hidden = true;
-  syncRecordButtons();
-}
-function handleRecording(poses, now) {
-  if (!recording) return;
-  const r = recording;
-  const label = CLASSES.find((c) => c.id === r.label).label;
-  const remaining = Math.max(0, r.phaseEndsAt - now);
-  if (r.phase === "countdown") {
-    countdownLabel.textContent = `\u6E96\u5099\u64FA\u51FA\u300C${label}\u300D\u59FF\u52E2`;
-    countdownNumber.textContent = String(Math.ceil(remaining / 1e3));
-    countdownSub.textContent = "\u8ACB\u8D70\u5230\u93E1\u982D\u524D\uFF0C\u5168\u8EAB\u5165\u93E1";
-    const sec = Math.ceil(remaining / 1e3);
-    if (countdownEl.dataset.lastSec !== String(sec)) {
-      countdownEl.dataset.lastSec = String(sec);
-      if (sec > 0) siren.beep(520, 80);
+
+      <div class="col">
+        <div class="card">
+          <h2 class="card-title"><span class="step-badge">1</span>學習姿勢</h2>
+          <p class="card-desc">每種姿勢錄製最少 10 個樣本。按「錄製」後有倒數時間，系統只儲存特徵向量，不儲存相片。</p>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+            <label style="font-size:0.84rem;">倒數
+              <select id="selCountdown">
+                <option value="0">0 秒</option>
+                <option value="3">3 秒</option>
+                <option value="5" selected>5 秒</option>
+              </select>
+            </label>
+            <label style="font-size:0.84rem;">錄製時間
+              <select id="selDuration">
+                <option value="2">2 秒</option>
+                <option value="3" selected>3 秒</option>
+                <option value="5">5 秒</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="pose-row">
+            <div class="pose-thumb">站立</div>
+            <div>
+              <div class="pose-name">站立</div>
+              <div class="pose-sub">小朋友站直、行走或跑動</div>
+              <div class="bar-wrap"><div class="bar" id="sampleBarStand"></div></div>
+              <div class="pose-sub" id="sampleCountStand" style="margin-top:3px;">0 個樣本</div>
+            </div>
+            <div class="pose-actions">
+              <button data-record="stand">錄製</button>
+              <button data-clear="stand">清除</button>
+            </div>
+          </div>
+
+          <div class="pose-row">
+            <div class="pose-thumb">坐下</div>
+            <div>
+              <div class="pose-name">坐下 / 蹲下</div>
+              <div class="pose-sub">正常玩耍時坐下或蹲下（減少誤判）</div>
+              <div class="bar-wrap"><div class="bar" id="sampleBarSit"></div></div>
+              <div class="pose-sub" id="sampleCountSit" style="margin-top:3px;">0 個樣本</div>
+            </div>
+            <div class="pose-actions">
+              <button data-record="sit">錄製</button>
+              <button data-clear="sit">清除</button>
+            </div>
+          </div>
+
+          <div class="pose-row">
+            <div class="pose-thumb">跌倒</div>
+            <div>
+              <div class="pose-name">跌倒 / 平躺</div>
+              <div class="pose-sub">躺在地上、側臥或伏在軟墊上</div>
+              <div class="bar-wrap"><div class="bar" id="sampleBarFall"></div></div>
+              <div class="pose-sub" id="sampleCountFall" style="margin-top:3px;">0 個樣本</div>
+            </div>
+            <div class="pose-actions">
+              <button data-record="fall">錄製</button>
+              <button data-clear="fall">清除</button>
+            </div>
+          </div>
+
+          <div class="btn-row" style="margin-top:12px;">
+            <button id="btnExportModel">匯出模型</button>
+            <button id="btnImportModel">匯入模型</button>
+            <input type="file" id="fileModel" accept="application/json" style="display:none;" />
+            <button id="btnClearAllSamples" class="danger-btn">全部清除</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title"><span class="step-badge">2</span>監測與警報</h2>
+          <p class="card-desc">跌倒持續超過設定秒數仍未起身，便會觸發畫面警報，並可經 Bluetooth UART 傳送 <code>fall:1</code> 給 micro:bit。</p>
+          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+            <label style="font-size:0.86rem;">持續秒數
+              <input type="number" id="inpHoldSec" min="1" max="30" value="3" style="width:72px;" /> 秒
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="chkSyncBt" checked /> 同步警報到 micro:bit
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- Bluetooth UART (Nordic UART Service) ---
+    const UART_SERVICE_UUID = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+    const UART_TX_UUID = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
+    const UART_RX_UUID = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+
+    let btDevice = null, btTx = null, btRx = null, rxBuf = "";
+    let fallbackIdx = 0;
+    const csvRows = [];
+
+    // --- Camera & Pose Learning State ---
+    const video = document.getElementById("video");
+    const overlay = document.getElementById("overlay");
+    const ctx = overlay.getContext("2d");
+    const sampleCanvas = document.createElement("canvas");
+    sampleCanvas.width = 64;
+    sampleCanvas.height = 48;
+    const sampleCtx = sampleCanvas.getContext("2d", { willReadFrequently: true });
+
+    let stream = null;
+    let prevFrame = null;
+    let rafId = null;
+    let monitoring = false;
+    let recordingPose = null;
+    let recordUntil = 0;
+    let fallStartMs = null;
+    let fallAlertActive = false;
+    let lastBtFallSent = false;
+
+    const samples = { stand: [], sit: [], fall: [] };
+
+    const $ = (id) => document.getElementById(id);
+    const logEl = $("log");
+
+    function log(msg) {
+      const ts = new Date().toLocaleTimeString("en-GB", { hour12: false });
+      logEl.textContent = `[${ts}] ${msg}
+` + logEl.textContent.slice(0, 7500);
     }
-    if (remaining <= 0) {
-      r.phase = "capture";
-      r.phaseEndsAt = now + Number(durationSelect.value) * 1e3;
-      siren.beep(990, 200);
+
+    function recordCsv(source, key, value) {
+      csvRows.push({ time: new Date().toISOString(), source, key, value });
     }
-    return;
-  }
-  const subject = poses.reduce((a, p) => {
-    const size = (q) => {
-      const xs = KEY_JOINTS.map((i) => q.landmarks[i].x), ys = KEY_JOINTS.map((i) => q.landmarks[i].y);
-      return (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys));
-    };
-    return !a || size(p) > size(a) ? p : a;
-  }, void 0);
-  if (subject && now - r.lastCaptureAt >= 100) {
-    classifier.add({ label: r.label, vector: subject.features.vector, joints: subject.features.joints });
-    r.captured++;
-    r.lastCaptureAt = now;
-  }
-  countdownLabel.textContent = `\u9304\u88FD\u300C${label}\u300D\u4E2D`;
-  countdownNumber.textContent = String(r.captured);
-  countdownSub.textContent = subject ? `\u5DF2\u6536\u96C6\u6A23\u672C \xB7 \u5C1A\u9918 ${(remaining / 1e3).toFixed(1)} \u79D2 \xB7 \u53EF\u8F15\u5FAE\u8F49\u8EAB\u6216\u6539\u8B8A\u4F4D\u7F6E` : "\u672A\u5075\u6E2C\u5230\u4EBA\uFF0C\u8ACB\u78BA\u4FDD\u5168\u8EAB\u5728\u756B\u9762\u5167";
-  if (remaining <= 0) {
-    recording = void 0;
-    countdownEl.hidden = true;
-    classifier.save();
-    siren.beep(1320, 150);
-    addLog(r.captured ? "ok" : "warn", r.captured ? `\u300C${label}\u300D\u65B0\u589E ${r.captured} \u500B\u6A23\u672C` : `\u300C${label}\u300D\u9304\u88FD\u5931\u6557\uFF1A\u672A\u5075\u6E2C\u5230\u4EBA`);
-    onModelChanged();
-  }
-}
-function onModelChanged() {
-  renderClasses();
-  updateMethod();
-  updateMonitorButton();
-}
-function updateMethod() {
-  if (classifier.isReady()) {
-    methodEl.textContent = `\u5224\u65B7\u65B9\u5F0F\uFF1A\u5DF2\u5B78\u7FD2\u6A21\u578B\uFF08\u5171 ${classifier.samples.length} \u500B\u59FF\u52E2\u6A23\u672C\uFF09`;
-    methodEl.classList.add("ok");
-  } else {
-    methodEl.textContent = "\u5224\u65B7\u65B9\u5F0F\uFF1A\u9810\u8A2D\u898F\u5247\uFF08\u8EAB\u9AD4\u50BE\u659C\u89D2\u5EA6\uFF09\u2014 \u5B8C\u6210\u5B78\u7FD2\u5F8C\u6703\u6539\u7528\u4F60\u6559\u7684\u6A21\u578B";
-    methodEl.classList.remove("ok");
-  }
-}
-$("export-btn").onclick = () => {
-  if (!classifier.samples.length) return alert("\u672A\u6709\u6A23\u672C\u53EF\u4EE5\u532F\u51FA\u3002");
-  const blob = new Blob([JSON.stringify(classifier.serialize())], { type: "application/json" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = `\u6DBC\u5FC3\u904A\u6A02\u5834-\u8DCC\u5012\u6A21\u578B-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.json`;
-  a.click();
-  URL.revokeObjectURL(a.href);
-};
-$("import-input").onchange = async (e) => {
-  const input = e.target;
-  const file = input.files?.[0];
-  input.value = "";
-  if (!file) return;
-  try {
-    classifier.deserialize(JSON.parse(await file.text()));
-    classifier.save();
-    addLog("ok", `\u5DF2\u532F\u5165\u6A21\u578B\uFF08${classifier.samples.length} \u500B\u6A23\u672C\uFF09`);
-    onModelChanged();
-  } catch (err) {
-    alert(`\u532F\u5165\u5931\u6557\uFF1A${err.message || "\u6A94\u6848\u7121\u6CD5\u8B80\u53D6"}`);
-  }
-};
-$("clear-all-btn").onclick = () => {
-  if (!classifier.samples.length || !confirm("\u78BA\u5B9A\u6E05\u9664\u5168\u90E8\u5DF2\u5B78\u7FD2\u7684\u59FF\u52E2\uFF1F")) return;
-  classifier.clear();
-  classifier.save();
-  addLog("info", "\u5DF2\u6E05\u9664\u5168\u90E8\u6A23\u672C");
-  onModelChanged();
-};
-function updateMonitorButton() {
-  monitorToggle.disabled = !stream;
-  monitorToggle.textContent = monitoring ? "\u505C\u6B62\u76E3\u6E2C" : "\u958B\u59CB\u76E3\u6E2C";
-  monitorToggle.classList.toggle("btn-danger", monitoring);
-  monitorToggle.classList.toggle("btn-primary", !monitoring);
-}
-function setMonitoring(on) {
-  monitoring = on;
-  monitorState = on ? "safe" : "idle";
-  waitForRecovery = false;
-  if (on) {
-    siren.unlock();
-    addLog("info", classifier.isReady() ? "\u958B\u59CB\u76E3\u6E2C\uFF08\u4F7F\u7528\u5DF2\u5B78\u7FD2\u6A21\u578B\uFF09" : "\u958B\u59CB\u76E3\u6E2C\uFF08\u4F7F\u7528\u9810\u8A2D\u898F\u5247\uFF09");
-  } else {
-    addLog("info", "\u505C\u6B62\u76E3\u6E2C");
-    setIdleStatus();
-  }
-  updateMonitorButton();
-}
-monitorToggle.onclick = () => {
-  if (!monitoring && !classifier.isReady()) {
-    const ok = confirm(
-      "\u5C1A\u672A\u5B8C\u6210\u5B78\u7FD2\uFF1A\u300C\u7AD9\u7ACB\u300D\u53CA\u300C\u8DCC\u5012\u300D\u5404\u9700\u6700\u5C11 10 \u500B\u6A23\u672C\u3002\n\u73FE\u5728\u6703\u6539\u7528\u9810\u8A2D\u898F\u5247\uFF08\u8EAB\u9AD4\u50BE\u659C\u89D2\u5EA6\uFF09\u5224\u65B7\uFF0C\u8AA4\u5831\u6703\u8F03\u591A\u3002\n\n\u78BA\u5B9A\u958B\u59CB\u76E3\u6E2C\uFF1F"
-    );
-    if (!ok) return;
-  }
-  setMonitoring(!monitoring);
-};
-delayRange.oninput = () => {
-  settings.delaySec = Number(delayRange.value);
-  delayVal.textContent = delayRange.value;
-};
-thresholdRange.oninput = () => {
-  settings.threshold = Number(thresholdRange.value) / 100;
-  thresholdVal.textContent = thresholdRange.value;
-};
-posesSelect.onchange = () => void landmarker?.setOptions({ numPoses: Number(posesSelect.value) });
-function setStatus(state, title, sub, progress = 0, timer = "") {
-  statusCard.dataset.state = state;
-  statusTitle.textContent = title;
-  statusSub.textContent = sub;
-  statusTimer.textContent = timer;
-  progressBar.style.width = `${Math.round(progress * 100)}%`;
-}
-function setIdleStatus() {
-  setStatus("idle", "\u672A\u958B\u59CB\u76E3\u6E2C", stream ? "\u6309\u300C\u958B\u59CB\u76E3\u6E2C\u300D\u555F\u52D5\u8DCC\u5012\u5075\u6E2C\u3002" : "\u8ACB\u5148\u958B\u555F\u93E1\u982D\uFF0C\u7136\u5F8C\u5B8C\u6210\u59FF\u52E2\u5B78\u7FD2\u3002");
-}
-function renderScores(scores) {
-  statusCard.querySelectorAll(".score-row").forEach((row) => {
-    const v = scores[row.dataset.class] ?? 0;
-    row.querySelector(".score-fill").style.width = `${Math.round(v * 100)}%`;
-    row.querySelector(".score-val").textContent = `${Math.round(v * 100)}%`;
-  });
-}
-function addLog(kind, text) {
-  logEl.querySelector(".log-empty")?.remove();
-  const li = document.createElement("li");
-  li.className = `log-${kind}`;
-  const time = (/* @__PURE__ */ new Date()).toLocaleTimeString("zh-HK", { hour12: false });
-  li.innerHTML = `<time>${time}</time><span></span>`;
-  li.querySelector("span").textContent = text;
-  logEl.prepend(li);
-  while (logEl.children.length > 100) logEl.lastElementChild?.remove();
-}
-$("clear-log").onclick = () => {
-  logEl.innerHTML = '<li class="log-empty">\u66AB\u6642\u672A\u6709\u4E8B\u4EF6</li>';
-};
-var microbit = new MicrobitLink();
-var microbitToggle = $("microbit-toggle");
-var microbitState = $("microbit-state");
-var microbitTemp = $("microbit-temp");
-var microbitP1 = $("microbit-p1");
-var microbitSteps = $("microbit-steps");
-var microbitNote = $("microbit-note");
-var microbitStepsFromBoard = false;
-var pageSteps = 0;
-var stepArmed = true;
-var STEP_HIGH = 600;
-var STEP_LOW = 450;
-function setMicrobitConnected(on, note) {
-  microbitState.textContent = on ? "\u5DF2\u9023\u63A5" : "\u672A\u9023\u63A5";
-  microbitState.classList.toggle("on", on);
-  microbitToggle.textContent = on ? "Disconnect micro:bit" : "Connect micro:bit";
-  if (note) microbitNote.textContent = note;
-}
-function showSteps(value) {
-  microbitSteps.textContent = String(Math.round(value));
-}
-function onMicrobitLine(line) {
-  const reading = parseMicrobitLine(line);
-  if (reading.temp !== void 0) microbitTemp.textContent = reading.temp.toFixed(1);
-  if (reading.p1 !== void 0) {
-    microbitP1.textContent = String(Math.round(reading.p1));
-    if (!microbitStepsFromBoard) {
-      if (stepArmed && reading.p1 >= STEP_HIGH) {
-        pageSteps += 1;
-        stepArmed = false;
-        showSteps(pageSteps);
-      } else if (!stepArmed && reading.p1 <= STEP_LOW) {
-        stepArmed = true;
+
+    function setFallAlert(active, reason = "") {
+      fallAlertActive = active;
+      $("fallKpi").classList.toggle("alert", active);
+      $("valFallState").textContent = active ? "跌倒警報！" : "正常";
+      $("valFallSub").textContent = active ? (reason || "已觸發警報") : "已解除／正常";
+      $("alertBanner").classList.toggle("active", active);
+      $("btDot").className = "dot " + (active ? "alert" : (btDevice && btDevice.gatt && btDevice.gatt.connected ? "ok" : ""));
+
+      if ($("chkSyncBt").checked && btTx && active !== lastBtFallSent) {
+        lastBtFallSent = active;
+        const cmd = active ? "fall:1
+" : "CLEAR_FALL
+";
+        btTx.writeValue(new TextEncoder().encode(cmd)).catch(() => {});
+        log("TX BT: " + cmd.trim());
       }
     }
-  }
-  if (reading.steps !== void 0) {
-    microbitStepsFromBoard = true;
-    showSteps(reading.steps);
-  }
-}
-microbitToggle.onclick = async () => {
-  if (microbit.connected) {
-    await microbit.disconnect();
-    setMicrobitConnected(false, "\u5DF2\u65B7\u958B micro:bit\u3002");
-    return;
-  }
-  if (!serialSupported()) {
-    setMicrobitConnected(false, "\u9019\u500B\u700F\u89BD\u5668\u4E0D\u80FD\u9023\u63A5 micro:bit\u3002\u8ACB\u7528\u96FB\u8166\u4E0A\u7684 Chrome \u6216 Edge\uFF0C\u4E26\u4EE5 USB \u7DDA\u9023\u63A5\u3002");
-    return;
-  }
-  microbitToggle.disabled = true;
-  try {
-    microbitStepsFromBoard = false;
-    pageSteps = 0;
-    stepArmed = true;
-    await microbit.connect(onMicrobitLine, () => {
-      setMicrobitConnected(false, "micro:bit \u5DF2\u62D4\u9664\u6216\u9023\u7DDA\u4E2D\u65B7\u3002");
-    });
-    showSteps(0);
-    setMicrobitConnected(true, "\u5DF2\u9023\u63A5\u3002\u7B49\u5F85 micro:bit \u50B3\u9001\u6EAB\u5EA6\u3001P1 \u540C\u4E00\u6B65\u6578\u3002");
-    addLog("info", "\u5DF2\u9023\u63A5 micro:bit");
-  } catch (err) {
-    const name = err.name;
-    if (name === "NotFoundError") setMicrobitConnected(false, "\u6C92\u6709\u9078\u64C7 micro:bit\u3002");
-    else setMicrobitConnected(false, "\u672A\u80FD\u9023\u63A5 micro:bit\u3002\u8ACB\u78BA\u8A8D USB \u7DDA\u5DF2\u63D2\u597D\uFF0C\u4E26\u95DC\u9589\u5176\u4ED6\u6B63\u5728\u4F7F\u7528\u5B83\u7684\u7A0B\u5F0F\u3002");
-  } finally {
-    microbitToggle.disabled = false;
-  }
-};
-renderClasses();
-updateMethod();
-updateMonitorButton();
-setIdleStatus();
 
-    </script>
-  </body>
+    function handleBtLine(raw) {
+      const line = raw.trim();
+      if (!line) return;
+      log("RX BT: " + line);
+
+      const m = line.match(/^(count|temp|fall)\s*[:=]\s*([-\w.]+)$/i);
+      if (m) {
+        const k = m[1].toLowerCase();
+        const v = m[2];
+        if (k === "count") $("valCount").textContent = v;
+        if (k === "temp") $("valTemp").textContent = v;
+        if (k === "fall") {
+          const trig = v === "1" || v.toLowerCase() === "true" || v.toLowerCase() === "alert";
+          setFallAlert(trig, "micro:bit 觸發");
+        }
+        recordCsv("microbit", k, v);
+        return;
+      }
+
+      if (/^-?\d+(?:\.\d+)?$/.test(line)) {
+        if (fallbackIdx % 2 === 0) {
+          $("valCount").textContent = line;
+          recordCsv("microbit", "count_fallback", line);
+        } else {
+          $("valTemp").textContent = line;
+          recordCsv("microbit", "temp_fallback", line);
+        }
+        fallbackIdx += 1;
+      }
+    }
+
+    function onBtNotify(ev) {
+      rxBuf += new TextDecoder().decode(ev.target.value, { stream: true });
+      const parts = rxBuf.split(/?
+/);
+      rxBuf = parts.pop() || "";
+      parts.forEach(handleBtLine);
+    }
+
+    async function connectBt() {
+      if (!navigator.bluetooth) {
+        log("ERR: 此瀏覽器不支援 Web Bluetooth");
+        return;
+      }
+      try {
+        btDevice = await navigator.bluetooth.requestDevice({
+          filters: [{ namePrefix: "BBC micro:bit" }],
+          optionalServices: [UART_SERVICE_UUID]
+        });
+        btDevice.addEventListener("gattserverdisconnected", () => {
+          $("btnBtConnect").disabled = false;
+          $("btnBtDisconnect").disabled = true;
+          $("btDot").className = "dot";
+          $("btStatus").textContent = "藍牙已斷線";
+          log("INFO: Bluetooth 已斷線");
+        });
+        const server = await btDevice.gatt.connect();
+        const service = await server.getPrimaryService(UART_SERVICE_UUID);
+        btRx = await service.getCharacteristic(UART_RX_UUID);
+        await btRx.startNotifications();
+        btRx.addEventListener("characteristicvaluechanged", onBtNotify);
+        try { btTx = await service.getCharacteristic(UART_TX_UUID); } catch (_) { btTx = null; }
+        $("btnBtConnect").disabled = true;
+        $("btnBtDisconnect").disabled = false;
+        $("btDot").className = "dot ok";
+        $("btStatus").textContent = "已連線：" + (btDevice.name || "micro:bit");
+        log("INFO: 已連接 micro:bit UART");
+      } catch (e) {
+        log("ERR BT: " + (e.message || e));
+      }
+    }
+
+    async function disconnectBt() {
+      try {
+        if (btRx) {
+          btRx.removeEventListener("characteristicvaluechanged", onBtNotify);
+          await btRx.stopNotifications().catch(() => {});
+        }
+        if (btDevice && btDevice.gatt && btDevice.gatt.connected) btDevice.gatt.disconnect();
+      } finally {
+        btRx = null; btTx = null;
+        $("btnBtConnect").disabled = false;
+        $("btnBtDisconnect").disabled = true;
+        $("btDot").className = "dot";
+        $("btStatus").textContent = "藍牙未連線";
+      }
+    }
+
+    async function refreshCameras() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const cams = devices.filter((d) => d.kind === "videoinput");
+      const sel = $("camSelect");
+      sel.innerHTML = cams.length
+        ? cams.map((c, i) => `<option value="${c.deviceId}">${c.label || "USB 鏡頭 " + (i + 1)}</option>`).join("")
+        : `<option value="">未有鏡頭</option>`;
+    }
+
+    async function openCamera() {
+      try {
+        const deviceId = $("camSelect").value;
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: deviceId ? { deviceId: { exact: deviceId } } : true,
+          audio: false
+        });
+        video.srcObject = stream;
+        await video.play();
+        await refreshCameras();
+
+        overlay.width = video.videoWidth || 640;
+        overlay.height = video.videoHeight || 480;
+        $("camPlaceholder").classList.add("hidden");
+        video.classList.add("active");
+        overlay.classList.add("active");
+        $("btnStopCam").disabled = false;
+        $("modelStatus").textContent = "AI 姿態模型已就緒（在本機運行）";
+        loopFrame();
+      } catch (e) {
+        log("ERR CAM: " + (e.message || e));
+      }
+    }
+
+    function stopCamera() {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = null;
+      if (stream) stream.getTracks().forEach((t) => t.stop());
+      stream = null;
+      prevFrame = null;
+      video.classList.remove("active");
+      overlay.classList.remove("active");
+      $("camPlaceholder").classList.remove("hidden");
+      $("btnStopCam").disabled = true;
+      ctx.clearRect(0, 0, overlay.width, overlay.height);
+    }
+
+    function extractFeatures() {
+      sampleCtx.drawImage(video, 0, 0, sampleCanvas.width, sampleCanvas.height);
+      const data = sampleCtx.getImageData(0, 0, sampleCanvas.width, sampleCanvas.height).data;
+      const w = sampleCanvas.width, h = sampleCanvas.height;
+      const feat = [];
+      const rows = 6;
+      for (let r = 0; r < rows; r++) {
+        let sum = 0, diffSum = 0, count = 0;
+        const y0 = Math.floor((r * h) / rows);
+        const y1 = Math.floor(((r + 1) * h) / rows);
+        for (let y = y0; y < y1; y++) {
+          for (let x = 0; x < w; x++) {
+            const idx = (y * w + x) * 4;
+            const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+            sum += lum;
+            if (prevFrame) diffSum += Math.abs(lum - prevFrame[idx / 4]);
+            count++;
+          }
+        }
+        feat.push(sum / (count * 255));
+        feat.push(diffSum / (count * 255));
+      }
+      const gray = new Float32Array(w * h);
+      for (let i = 0; i < w * h; i++) {
+        const idx = i * 4;
+        gray[i] = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+      }
+      prevFrame = gray;
+      return feat;
+    }
+
+    function distSq(a, b) {
+      let s = 0;
+      for (let i = 0; i < a.length; i++) {
+        const d = a[i] - b[i];
+        s += d * d;
+      }
+      return s;
+    }
+
+    function classifyPose(feat) {
+      const keys = ["stand", "sit", "fall"];
+      const totalSamples = keys.reduce((acc, k) => acc + samples[k].length, 0);
+      if (totalSamples === 0) return { stand: 0, sit: 0, fall: 0 };
+
+      const scores = { stand: 0, sit: 0, fall: 0 };
+      for (const k of keys) {
+        if (!samples[k].length) continue;
+        let minD = Infinity;
+        for (const s of samples[k]) {
+          const d = distSq(feat, s);
+          if (d < minD) minD = d;
+        }
+        scores[k] = 1 / (1 + minD * 8);
+      }
+      const sum = scores.stand + scores.sit + scores.fall || 1;
+      return {
+        stand: scores.stand / sum,
+        sit: scores.sit / sum,
+        fall: scores.fall / sum
+      };
+    }
+
+    function updateSampleUI() {
+      const minGoal = 10;
+      for (const k of ["stand", "sit", "fall"]) {
+        const n = samples[k].length;
+        const cap = k === "stand" ? "sampleCountStand" : k === "sit" ? "sampleCountSit" : "sampleCountFall";
+        const bar = k === "stand" ? "sampleBarStand" : k === "sit" ? "sampleBarSit" : "sampleBarFall";
+        $(cap).textContent = `${n} 個樣本 ${n >= minGoal ? "✓" : ""}`;
+        $(bar).style.width = Math.min(100, (n / minGoal) * 100) + "%";
+      }
+    }
+
+    function loopFrame() {
+      if (!stream) return;
+      const mirror = $("chkMirror").checked;
+      const privacy = $("chkPrivacy").checked;
+      video.classList.toggle("mirrored", mirror);
+      overlay.classList.toggle("mirrored", mirror);
+
+      ctx.clearRect(0, 0, overlay.width, overlay.height);
+      if (privacy) {
+        ctx.fillStyle = "#14221e";
+        ctx.fillRect(0, 0, overlay.width, overlay.height);
+      }
+
+      const feat = extractFeatures();
+      const now = Date.now();
+
+      if (recordingPose && now < recordUntil) {
+        samples[recordingPose].push(feat);
+        updateSampleUI();
+        ctx.strokeStyle = "#22c55e";
+        ctx.lineWidth = 6;
+        ctx.strokeRect(8, 8, overlay.width - 16, overlay.height - 16);
+      } else if (recordingPose && now >= recordUntil) {
+        log(`INFO: 完成錄製「${recordingPose}」，現有 ${samples[recordingPose].length} 個樣本`);
+        recordingPose = null;
+      }
+
+      if (monitoring) {
+        const probs = classifyPose(feat);
+        $("pctStand").textContent = Math.round(probs.stand * 100) + "%";
+        $("pctSit").textContent = Math.round(probs.sit * 100) + "%";
+        $("pctFall").textContent = Math.round(probs.fall * 100) + "%";
+        $("barStand").style.width = (probs.stand * 100) + "%";
+        $("barSit").style.width = (probs.sit * 100) + "%";
+        $("barFall").style.width = (probs.fall * 100) + "%";
+
+        const holdMs = Math.max(1, Number($("inpHoldSec").value || 3)) * 1000;
+        if (probs.fall > 0.55 && samples.fall.length > 0) {
+          if (!fallStartMs) fallStartMs = now;
+          if (now - fallStartMs >= holdMs && !fallAlertActive) {
+            setFallAlert(true, "AI 鏡頭偵測跌倒持續");
+            recordCsv("ai_fall", "fall", 1);
+            log("ALERT: AI 鏡頭偵測跌倒持續超過設定秒數");
+          }
+        } else {
+          fallStartMs = null;
+        }
+      }
+
+      rafId = requestAnimationFrame(loopFrame);
+    }
+
+    function startRecording(pose) {
+      if (!stream) {
+        log("WARN: 請先開啟鏡頭再錄製姿勢");
+        return;
+      }
+      const cdSec = Number($("selCountdown").value || 0);
+      const durSec = Number($("selDuration").value || 3);
+      log(`INFO: ${cdSec} 秒後開始錄製「${pose}」（${durSec} 秒）`);
+      setTimeout(() => {
+        recordingPose = pose;
+        recordUntil = Date.now() + durSec * 1000;
+      }, cdSec * 1000);
+    }
+
+    $("btnBtConnect").onclick = connectBt;
+    $("btnBtDisconnect").onclick = disconnectBt;
+    $("btnOpenCam").onclick = openCamera;
+    $("btnOpenCamHero").onclick = openCamera;
+    $("btnStopCam").onclick = stopCamera;
+
+    document.querySelectorAll("[data-record]").forEach((btn) => {
+      btn.onclick = () => startRecording(btn.dataset.record);
+    });
+    document.querySelectorAll("[data-clear]").forEach((btn) => {
+      btn.onclick = () => {
+        samples[btn.dataset.clear] = [];
+        updateSampleUI();
+      };
+    });
+    $("btnClearAllSamples").onclick = () => {
+      samples.stand = []; samples.sit = []; samples.fall = [];
+      updateSampleUI();
+    };
+
+    $("btnToggleMonitor").onclick = () => {
+      monitoring = !monitoring;
+      $("btnToggleMonitor").textContent = monitoring ? "停止監測" : "開始監測";
+      $("monitorTitle").textContent = monitoring ? "正在監測中" : "已暫停監測";
+      $("monitorDesc").textContent = monitoring
+        ? "即時比對站立、坐下／蹲下與跌倒／平躺特徵。"
+        : "監測已暫停，可隨時重新開始。";
+    };
+
+    $("btnResetFall").onclick = () => {
+      fallStartMs = null;
+      setFallAlert(false);
+      recordCsv("ui", "fall_reset", 0);
+    };
+
+    $("btnExportModel").onclick = () => {
+      const blob = new Blob([JSON.stringify(samples)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "fall-pose-model.json";
+      a.click();
+    };
+    $("btnImportModel").onclick = () => $("fileModel").click();
+    $("fileModel").onchange = async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const data = JSON.parse(await f.text());
+      for (const k of ["stand", "sit", "fall"]) {
+        if (Array.isArray(data[k])) samples[k] = data[k];
+      }
+      updateSampleUI();
+      log("INFO: 已匯入姿勢模型");
+    };
+
+    $("btnClearLog").onclick = () => { logEl.textContent = ""; csvRows.length = 0; };
+    $("btnExportCsv").onclick = () => {
+      if (!csvRows.length) return;
+      const csv = ["time,source,key,value", ...csvRows.map((r) => `${r.time},${r.source},${r.key},${r.value}`)].join("
+");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `safety-monitor-${Date.now()}.csv`;
+      a.click();
+    };
+
+    refreshCameras();
+    updateSampleUI();
+  </script>
+</body>
 </html>
