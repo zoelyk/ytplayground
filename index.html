@@ -3,314 +3,76 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>遊樂設施監察儀表板（micro:bit Bluetooth + AI 跌倒偵測）</title>
+  <title>「涼」心遊樂場</title>
   <style>
     :root {
-      --bg: #f4f5f0;
-      --surface: #ffffff;
-      --surface-soft: #f9faf6;
-      --ink: #1f2924;
-      --muted: #5f6d65;
-      --line: #dce2d8;
-      --accent: #186f65;
-      --accent-soft: #e6f2ef;
-      --ok: #1f8a5b;
-      --warn: #c98a16;
-      --danger: #c63b3b;
-      --danger-soft: #fdecec;
-      --dark-cam: #14221e;
+      --bg: #f4f5f0; --surface: #ffffff; --surface-soft: #f9faf6;
+      --ink: #1f2924; --muted: #5f6d65; --line: #dce2d8;
+      --accent: #186f65; --ok: #1f8a5b; --danger: #c63b3b;
+      --danger-soft: #fdecec; --dark-cam: #14221e;
     }
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, "Segoe UI", "PingFang HK", "Noto Sans TC", sans-serif;
-      background: var(--bg);
-      color: var(--ink);
-      padding: 20px 16px 56px;
-    }
-    .wrap {
-      max-width: 1180px;
-      margin: 0 auto;
-    }
-    .topbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 16px;
-      padding: 16px 20px;
-      margin-bottom: 16px;
-    }
-    .topbar h1 {
-      margin: 0;
-      font-size: 1.35rem;
-    }
-    .topbar p {
-      margin: 4px 0 0;
-      color: var(--muted);
-      font-size: 0.9rem;
-    }
-    .btn-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-    }
-    button {
-      border: 1px solid var(--line);
-      background: var(--surface);
-      color: var(--ink);
-      padding: 9px 14px;
-      border-radius: 10px;
-      font-size: 0.9rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    button:hover:not(:disabled) { background: #eef2eb; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); padding: 20px 16px 56px; }
+    .wrap { max-width: 1180px; margin: 0 auto; }
+    .topbar, .card, .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px 20px; }
+    .topbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+    .topbar h1 { margin: 0; font-size: 1.5rem; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 9px 14px; border-radius: 10px; font-weight: 600; cursor: pointer; }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.danger-btn { background: var(--danger-soft); color: var(--danger); border-color: #f3c4c4; }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
-    button.primary {
-      background: var(--accent);
-      color: #fff;
-      border-color: var(--accent);
-    }
-    button.primary:hover:not(:disabled) { background: #135b53; }
-    button.danger-btn {
-      background: var(--danger-soft);
-      color: var(--danger);
-      border-color: #f3c4c4;
-    }
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 7px 12px;
-      border-radius: 999px;
-      background: var(--surface-soft);
-      border: 1px solid var(--line);
-      font-size: 0.85rem;
-      color: var(--muted);
-    }
-    .dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      background: #9aa69f;
-    }
+    .pill { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 999px; background: var(--surface-soft); border: 1px solid var(--line); font-size: 0.85rem; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: #9aa69f; }
     .dot.ok { background: var(--ok); }
-    .dot.alert { background: var(--danger); box-shadow: 0 0 0 4px rgba(198, 59, 59, 0.18); }
-
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 12px;
-      margin-bottom: 16px;
-    }
-    .kpi {
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 16px;
-      padding: 16px 18px;
-    }
-    .kpi.alert {
-      background: var(--danger-soft);
-      border-color: #e59a9a;
-    }
-    .kpi-label { font-size: 0.84rem; color: var(--muted); }
+    .dot.alert { background: var(--danger); }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .kpi.alert { background: var(--danger-soft); border-color: #e59a9a; }
     .kpi-val { font-size: 2rem; font-weight: 700; margin-top: 4px; }
-    .kpi-sub { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
-
-    .main-grid {
-      display: grid;
-      grid-template-columns: 1.45fr 1fr;
-      gap: 16px;
-      align-items: start;
-    }
-    @media (max-width: 940px) {
-      .main-grid { grid-template-columns: 1fr; }
-    }
+    .kpi-sub { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+    .main-grid { display: grid; grid-template-columns: 1.45fr 1fr; gap: 16px; align-items: start; }
+    @media (max-width: 940px) { .main-grid { grid-template-columns: 1fr; } }
     .col { display: flex; flex-direction: column; gap: 16px; }
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 18px;
-      padding: 18px;
-    }
-    .cam-box {
-      position: relative;
-      background: radial-gradient(circle at top, #213731, var(--dark-cam));
-      color: #fff;
-      border-radius: 14px;
-      min-height: 310px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-    }
-    video, canvas.overlay {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: none;
-    }
+    .cam-box { position: relative; background: var(--dark-cam); color: #fff; border-radius: 14px; min-height: 300px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+    video, canvas.overlay { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
     video.mirrored, canvas.overlay.mirrored { transform: scaleX(-1); }
     video.active, canvas.overlay.active { display: block; }
-    .cam-placeholder {
-      position: relative;
-      z-index: 2;
-      text-align: center;
-      padding: 24px;
-      max-width: 420px;
-    }
     .cam-placeholder.hidden { display: none; }
-    .cam-placeholder h2 { margin: 10px 0 6px; font-size: 1.2rem; }
-    .cam-placeholder p { margin: 0 0 16px; color: #d3ddd8; font-size: 0.9rem; line-height: 1.5; }
-
-    .cam-controls {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      align-items: center;
-      margin-top: 12px;
-    }
-    select, input[type="number"] {
-      border: 1px solid var(--line);
-      background: var(--surface);
-      color: var(--ink);
-      padding: 8px 10px;
-      border-radius: 9px;
-      font-size: 0.88rem;
-    }
-    .toggle {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 0.88rem;
-      color: var(--ink);
-      cursor: pointer;
-    }
-
-    .step-badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 24px;
-      height: 24px;
-      border-radius: 999px;
-      background: var(--accent);
-      color: #fff;
-      font-size: 0.85rem;
-      font-weight: 700;
-      margin-right: 8px;
-    }
-    .card-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 6px;
-    }
-    .card-title { display: flex; align-items: center; font-size: 1.05rem; font-weight: 700; margin: 0; }
-    .card-desc { margin: 0 0 14px; font-size: 0.86rem; color: var(--muted); line-height: 1.45; }
-
-    .pose-row {
-      display: grid;
-      grid-template-columns: 74px 1fr auto;
-      gap: 12px;
-      align-items: center;
-      border: 1px solid var(--line);
-      background: var(--surface-soft);
-      border-radius: 14px;
-      padding: 10px 12px;
-      margin-bottom: 10px;
-    }
-    .pose-thumb {
-      width: 74px;
-      height: 58px;
-      border-radius: 10px;
-      background: #e9ede6;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 0.78rem;
-      color: var(--muted);
-      font-weight: 600;
-    }
-    .pose-name { font-weight: 700; font-size: 0.95rem; }
-    .pose-sub { font-size: 0.8rem; color: var(--muted); }
-    .bar-wrap {
-      height: 6px;
-      background: #dfe5dc;
-      border-radius: 999px;
-      overflow: hidden;
-      margin-top: 6px;
-    }
-    .bar { height: 100%; width: 0%; background: var(--accent); transition: width 0.2s ease; }
-    .pose-actions { display: flex; flex-direction: column; gap: 6px; }
-    .pose-actions button { padding: 6px 10px; font-size: 0.82rem; }
-
-    .prob-item { margin-bottom: 10px; }
-    .prob-top { display: flex; justify-content: space-between; font-size: 0.88rem; margin-bottom: 4px; }
-    .alert-banner {
-      margin-top: 12px;
-      padding: 12px 14px;
-      border-radius: 12px;
-      background: var(--danger-soft);
-      border: 1px solid #e59a9a;
-      color: var(--danger);
-      font-weight: 700;
-      display: none;
-    }
+    .cam-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
+    .pose-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; border: 1px solid var(--line); background: var(--surface-soft); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+    .bar-wrap { height: 6px; background: #dfe5dc; border-radius: 999px; overflow: hidden; margin-top: 6px; }
+    .bar { height: 100%; width: 0%; background: var(--accent); }
+    .alert-banner { margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--danger-soft); color: var(--danger); font-weight: 700; display: none; }
     .alert-banner.active { display: block; }
-
-    pre.log {
-      margin: 0;
-      background: #141d19;
-      color: #9be7c4;
-      padding: 12px;
-      border-radius: 12px;
-      font-size: 0.8rem;
-      max-height: 210px;
-      overflow: auto;
-      white-space: pre-wrap;
-      word-break: break-word;
-    }
+    .status-note { font-size: 0.85rem; color: var(--muted); min-height: 1.2em; }
   </style>
 </head>
 <body>
   <div class="wrap">
     <div class="topbar">
       <div>
-        <h1>遊樂設施安全監察儀表板</h1>
-        <p>整合 <strong>micro:bit Bluetooth UART</strong>（人數、溫度）與 <strong>USB 鏡頭 AI 姿勢跌倒偵測</strong>（本機骨架辨識）</p>
+        <h1>「涼」心遊樂場</h1>
       </div>
       <div class="btn-row">
-        <button id="btnBtConnect" class="primary">連接 micro:bit 藍牙</button>
-        <button id="btnBtDisconnect" disabled>斷開藍牙</button>
-        <div class="pill">
-          <span id="btDot" class="dot"></span>
-          <span id="btStatus">藍牙未連線</span>
-        </div>
+        <button id="btnSerialConnect" class="primary" type="button">連接 micro:bit Serial</button>
+        <button id="btnSerialDisconnect" type="button" disabled>斷開 Serial</button>
+        <div class="pill"><span id="serialDot" class="dot"></span><span id="serialStatus">Serial 未連線</span></div>
       </div>
     </div>
 
     <div class="kpi-grid">
       <div class="kpi">
-        <div class="kpi-label">人數 (CountPerson)</div>
+        <div>人數 (CountPerson)</div>
         <div class="kpi-val" id="valCount">0</div>
-        <div class="kpi-sub">來自 micro:bit UART <code>count:</code></div>
+        <div class="kpi-sub" id="countSource">等待 Serial count: 更新</div>
       </div>
       <div class="kpi">
-        <div class="kpi-label">溫度 (Temp)</div>
+        <div>溫度 (Temp)</div>
         <div class="kpi-val"><span id="valTemp">--</span> °C</div>
-        <div class="kpi-sub">來自 micro:bit UART <code>temp:</code></div>
+        <div class="kpi-sub" id="tempSource">等待 Serial temp: 更新</div>
       </div>
       <div class="kpi" id="fallKpi">
-        <div class="kpi-label">跌倒警報狀態</div>
+        <div>跌倒警報狀態</div>
         <div class="kpi-val" id="valFallState">正常</div>
         <div class="kpi-sub" id="valFallSub">尚未觸發警報</div>
       </div>
@@ -322,350 +84,238 @@
           <div class="cam-box">
             <video id="video" playsinline muted></video>
             <canvas id="overlay" class="overlay"></canvas>
-            <div class="cam-placeholder" id="camPlaceholder">
-              <div style="font-size:2rem;">🎥</div>
-              <h2>連接 USB 鏡頭開始</h2>
-              <p>將鏡頭對準滑梯出口或高台下方的安全軟墊區，然後按下面的按鈕。</p>
-              <button id="btnOpenCamHero" class="primary">開啟鏡頭</button>
+            <div class="cam-placeholder" id="camPlaceholder" style="text-align:center;padding:20px;">
+              <h3>連接 USB 鏡頭開始</h3>
+              <button id="btnOpenCamHero" class="primary" type="button">開啟鏡頭</button>
             </div>
           </div>
-
           <div class="cam-controls">
-            <label for="camSelect" style="font-size:0.86rem;color:var(--muted);">鏡頭</label>
             <select id="camSelect"><option value="">未有鏡頭</option></select>
-            <button id="btnOpenCam" class="primary">開啟鏡頭</button>
-            <button id="btnStopCam" disabled>關閉鏡頭</button>
-            <label class="toggle"><input type="checkbox" id="chkMirror" checked /> 鏡像</label>
-            <label class="toggle"><input type="checkbox" id="chkPrivacy" /> 私隱模式（只顯示骨架）</label>
-          </div>
-          <div style="margin-top:8px;font-size:0.82rem;color:var(--accent);" id="modelStatus">
-            AI 姿態模型載入中（本機運動特徵／骨架模式）…
+            <button id="btnOpenCam" class="primary" type="button">開啟鏡頭</button>
+            <button id="btnStopCam" type="button" disabled>關閉鏡頭</button>
+            <label><input type="checkbox" id="chkMirror" checked /> 鏡像</label>
+            <label><input type="checkbox" id="chkPrivacy" /> 私隱模式</label>
           </div>
         </div>
 
         <div class="card">
-          <div class="card-head">
-            <h2 class="card-title" id="monitorTitle">未開始監測</h2>
+          <div class="btn-row" style="justify-content:space-between;">
+            <h3 id="monitorTitle" style="margin:0;">未開始監測</h3>
             <div class="btn-row">
-              <button id="btnToggleMonitor" class="primary">開始監測</button>
-              <button id="btnResetFall" class="danger-btn">解除警報</button>
+              <button id="btnToggleMonitor" class="primary" type="button">開始監測</button>
+              <button id="btnResetFall" class="danger-btn" type="button">解除警報</button>
             </div>
           </div>
-          <p class="card-desc" id="monitorDesc">請先開啟鏡頭，然後完成姿勢學習（或直接以 micro:bit 傳送 <code>fall:1</code> 測試）。</p>
-
-          <div class="prob-item">
-            <div class="prob-top"><span>站立</span><span id="pctStand">0%</span></div>
-            <div class="bar-wrap"><div class="bar" id="barStand"></div></div>
-          </div>
-          <div class="prob-item">
-            <div class="prob-top"><span>坐下 / 蹲下</span><span id="pctSit">0%</span></div>
-            <div class="bar-wrap"><div class="bar" id="barSit"></div></div>
-          </div>
-          <div class="prob-item">
-            <div class="prob-top"><span>跌倒 / 平躺</span><span id="pctFall">0%</span></div>
-            <div class="bar-wrap"><div class="bar" id="barFall" style="background:var(--danger);"></div></div>
-          </div>
-
-          <div class="alert-banner" id="alertBanner">
-            ⚠️ 偵測到跌倒／平躺持續超過設定秒數，已發出警報（並同步通知 micro:bit）。
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-head">
-            <h2 class="card-title">即時數據 Log（micro:bit + 跌倒事件）</h2>
-            <div class="btn-row">
-              <button id="btnExportCsv">匯出 CSV</button>
-              <button id="btnClearLog">清除</button>
-            </div>
-          </div>
-          <pre class="log" id="log"></pre>
+          <div style="margin-top:10px;">站立 <span id="pctStand">0%</span><div class="bar-wrap"><div class="bar" id="barStand"></div></div></div>
+          <div style="margin-top:8px;">坐下 / 蹲下 <span id="pctSit">0%</span><div class="bar-wrap"><div class="bar" id="barSit"></div></div></div>
+          <div style="margin-top:8px;">跌倒 / 平躺 <span id="pctFall">0%</span><div class="bar-wrap"><div class="bar" id="barFall" style="background:var(--danger);"></div></div></div>
+          <div class="alert-banner" id="alertBanner">⚠️ 偵測到跌倒／平躺持續超過設定秒數！</div>
         </div>
       </div>
 
       <div class="col">
         <div class="card">
-          <h2 class="card-title"><span class="step-badge">1</span>學習姿勢</h2>
-          <p class="card-desc">每種姿勢錄製最少 10 個樣本。按「錄製」後有倒數時間，系統只儲存特徵向量，不儲存相片。</p>
-
-          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
-            <label style="font-size:0.84rem;">倒數
-              <select id="selCountdown">
-                <option value="0">0 秒</option>
-                <option value="3">3 秒</option>
-                <option value="5" selected>5 秒</option>
-              </select>
-            </label>
-            <label style="font-size:0.84rem;">錄製時間
-              <select id="selDuration">
-                <option value="2">2 秒</option>
-                <option value="3" selected>3 秒</option>
-                <option value="5">5 秒</option>
-              </select>
-            </label>
+          <h3 style="margin-top:0;">1. 學習姿勢</h3>
+          <div class="btn-row" style="margin-bottom:10px;">
+            <label>倒數 <select id="selCountdown"><option value="0">0s</option><option value="3">3s</option><option value="5" selected>5s</option></select></label>
+            <label>錄製 <select id="selDuration"><option value="2">2s</option><option value="3" selected>3s</option><option value="5">5s</option></select></label>
           </div>
-
-          <div class="pose-row">
-            <div class="pose-thumb">站立</div>
-            <div>
-              <div class="pose-name">站立</div>
-              <div class="pose-sub">小朋友站直、行走或跑動</div>
-              <div class="bar-wrap"><div class="bar" id="sampleBarStand"></div></div>
-              <div class="pose-sub" id="sampleCountStand" style="margin-top:3px;">0 個樣本</div>
-            </div>
-            <div class="pose-actions">
-              <button data-record="stand">錄製</button>
-              <button data-clear="stand">清除</button>
-            </div>
-          </div>
-
-          <div class="pose-row">
-            <div class="pose-thumb">坐下</div>
-            <div>
-              <div class="pose-name">坐下 / 蹲下</div>
-              <div class="pose-sub">正常玩耍時坐下或蹲下（減少誤判）</div>
-              <div class="bar-wrap"><div class="bar" id="sampleBarSit"></div></div>
-              <div class="pose-sub" id="sampleCountSit" style="margin-top:3px;">0 個樣本</div>
-            </div>
-            <div class="pose-actions">
-              <button data-record="sit">錄製</button>
-              <button data-clear="sit">清除</button>
-            </div>
-          </div>
-
-          <div class="pose-row">
-            <div class="pose-thumb">跌倒</div>
-            <div>
-              <div class="pose-name">跌倒 / 平躺</div>
-              <div class="pose-sub">躺在地上、側臥或伏在軟墊上</div>
-              <div class="bar-wrap"><div class="bar" id="sampleBarFall"></div></div>
-              <div class="pose-sub" id="sampleCountFall" style="margin-top:3px;">0 個樣本</div>
-            </div>
-            <div class="pose-actions">
-              <button data-record="fall">錄製</button>
-              <button data-clear="fall">清除</button>
-            </div>
-          </div>
-
-          <div class="btn-row" style="margin-top:12px;">
-            <button id="btnExportModel">匯出模型</button>
-            <button id="btnImportModel">匯入模型</button>
+          <div class="pose-row"><div><strong>站立</strong><div id="sampleCountStand">0 個樣本</div><div class="bar-wrap"><div class="bar" id="sampleBarStand"></div></div></div><div class="btn-row"><button type="button" data-record="stand">錄製</button><button type="button" data-clear="stand">清除</button></div></div>
+          <div class="pose-row"><div><strong>坐下 / 蹲下</strong><div id="sampleCountSit">0 個樣本</div><div class="bar-wrap"><div class="bar" id="sampleBarSit"></div></div></div><div class="btn-row"><button type="button" data-record="sit">錄製</button><button type="button" data-clear="sit">清除</button></div></div>
+          <div class="pose-row"><div><strong>跌倒 / 平躺</strong><div id="sampleCountFall">0 個樣本</div><div class="bar-wrap"><div class="bar" id="sampleBarFall"></div></div></div><div class="btn-row"><button type="button" data-record="fall">錄製</button><button type="button" data-clear="fall">清除</button></div></div>
+          <div class="btn-row">
+            <button id="btnExportModel" type="button">匯出模型</button>
+            <button id="btnImportModel" type="button">匯入模型</button>
             <input type="file" id="fileModel" accept="application/json" style="display:none;" />
-            <button id="btnClearAllSamples" class="danger-btn">全部清除</button>
+            <button id="btnClearAllSamples" class="danger-btn" type="button">全部清除</button>
           </div>
         </div>
-
         <div class="card">
-          <h2 class="card-title"><span class="step-badge">2</span>監測與警報</h2>
-          <p class="card-desc">跌倒持續超過設定秒數仍未起身，便會觸發畫面警報，並可經 Bluetooth UART 傳送 <code>fall:1</code> 給 micro:bit。</p>
-          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
-            <label style="font-size:0.86rem;">持續秒數
-              <input type="number" id="inpHoldSec" min="1" max="30" value="3" style="width:72px;" /> 秒
-            </label>
-            <label class="toggle">
-              <input type="checkbox" id="chkSyncBt" checked /> 同步警報到 micro:bit
-            </label>
-          </div>
+          <h3 style="margin-top:0;">2. 監測與警報</h3>
+          <label>持續秒數 <input type="number" id="inpHoldSec" min="1" max="30" value="3" style="width:70px;" /> 秒</label>
+          <div class="status-note" id="statusNote" style="margin-top:10px;">準備就緒。</div>
         </div>
       </div>
     </div>
   </div>
 
   <script>
-    // --- Bluetooth UART (Nordic UART Service) ---
-    const UART_SERVICE_UUID = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
-    const UART_TX_UUID = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
-    const UART_RX_UUID = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
-
-    let btDevice = null, btTx = null, btRx = null, rxBuf = "";
-    let fallbackIdx = 0;
-    const csvRows = [];
-
-    // --- Camera & Pose Learning State ---
-    const video = document.getElementById("video");
-    const overlay = document.getElementById("overlay");
-    const ctx = overlay.getContext("2d");
-    const sampleCanvas = document.createElement("canvas");
-    sampleCanvas.width = 64;
-    sampleCanvas.height = 48;
-    const sampleCtx = sampleCanvas.getContext("2d", { willReadFrequently: true });
-
-    let stream = null;
-    let prevFrame = null;
-    let rafId = null;
-    let monitoring = false;
-    let recordingPose = null;
-    let recordUntil = 0;
-    let fallStartMs = null;
-    let fallAlertActive = false;
-    let lastBtFallSent = false;
+    let serialPort = null;
+    let serialReader = null;
+    let serialReadLoopPromise = null;
+    let serialKeepReading = false;
+    let serialLineBuf = "";
+    let countValue = 0;
 
     const samples = { stand: [], sit: [], fall: [] };
-
     const $ = (id) => document.getElementById(id);
-    const logEl = $("log");
 
-    function log(msg) {
-      const ts = new Date().toLocaleTimeString("en-GB", { hour12: false });
-      logEl.textContent = `[${ts}] ${msg}
-` + logEl.textContent.slice(0, 7500);
-    }
-
-    function recordCsv(source, key, value) {
-      csvRows.push({ time: new Date().toISOString(), source, key, value });
+    function setStatusNote(msg) {
+      $("statusNote").textContent = msg;
     }
 
     function setFallAlert(active, reason = "") {
-      fallAlertActive = active;
       $("fallKpi").classList.toggle("alert", active);
       $("valFallState").textContent = active ? "跌倒警報！" : "正常";
       $("valFallSub").textContent = active ? (reason || "已觸發警報") : "已解除／正常";
       $("alertBanner").classList.toggle("active", active);
-      $("btDot").className = "dot " + (active ? "alert" : (btDevice && btDevice.gatt && btDevice.gatt.connected ? "ok" : ""));
-
-      if ($("chkSyncBt").checked && btTx && active !== lastBtFallSent) {
-        lastBtFallSent = active;
-        const cmd = active ? "fall:1
-" : "CLEAR_FALL
-";
-        btTx.writeValue(new TextEncoder().encode(cmd)).catch(() => {});
-        log("TX BT: " + cmd.trim());
-      }
+      const connected = !!(serialPort && serialPort.readable);
+      $("serialDot").className = "dot " + (active ? "alert" : (connected ? "ok" : ""));
     }
 
-    function handleBtLine(raw) {
-      const line = raw.trim();
+    function handleSerialLine(raw) {
+      const line = String(raw || "").replace(/ /g, "").trim();
       if (!line) return;
-      log("RX BT: " + line);
 
-      const m = line.match(/^(count|temp|fall)\s*[:=]\s*([-\w.]+)$/i);
-      if (m) {
-        const k = m[1].toLowerCase();
-        const v = m[2];
-        if (k === "count") $("valCount").textContent = v;
-        if (k === "temp") $("valTemp").textContent = v;
-        if (k === "fall") {
-          const trig = v === "1" || v.toLowerCase() === "true" || v.toLowerCase() === "alert";
-          setFallAlert(trig, "micro:bit 觸發");
+      const mCount = line.match(/^count\s*[:=：]\s*([+-]?\d+)$/i);
+      if (mCount) {
+        const n = parseInt(mCount[1], 10);
+        if (!Number.isNaN(n)) {
+          countValue = n;
+          $("valCount").textContent = String(countValue);
+          $("countSource").textContent = "已由 Serial count: 更新";
         }
-        recordCsv("microbit", k, v);
         return;
       }
 
-      if (/^-?\d+(?:\.\d+)?$/.test(line)) {
-        if (fallbackIdx % 2 === 0) {
-          $("valCount").textContent = line;
-          recordCsv("microbit", "count_fallback", line);
-        } else {
-          $("valTemp").textContent = line;
-          recordCsv("microbit", "temp_fallback", line);
+      if (/^count$/i.test(line)) {
+        countValue += 1;
+        $("valCount").textContent = String(countValue);
+        $("countSource").textContent = "已由 Serial Count 遞增";
+        return;
+      }
+
+      const mTemp = line.match(/^temp\s*[:=：]\s*([+-]?\d+(?:\.\d+)?)$/i);
+      if (mTemp) {
+        const t = parseFloat(mTemp[1]);
+        if (!Number.isNaN(t)) {
+          const formatted = t.toFixed(1).replace(/\.0$/, "");
+          $("valTemp").textContent = formatted;
+          $("tempSource").textContent = "已由 Serial temp: 更新";
         }
-        fallbackIdx += 1;
       }
     }
 
-    function onBtNotify(ev) {
-      rxBuf += new TextDecoder().decode(ev.target.value, { stream: true });
-      const parts = rxBuf.split(/?
+    async function readSerialLoop(port) {
+      const decoder = new TextDecoder();
+      while (port && port.readable && serialKeepReading) {
+        serialReader = port.readable.getReader();
+        try {
+          while (serialKeepReading) {
+            const { value, done } = await serialReader.read();
+            if (done) break;
+            if (value) {
+              serialLineBuf += decoder.decode(value, { stream: true });
+              const parts = serialLineBuf.split(/?
 /);
-      rxBuf = parts.pop() || "";
-      parts.forEach(handleBtLine);
+              serialLineBuf = parts.pop() || "";
+              for (const part of parts) {
+                handleSerialLine(part);
+              }
+            }
+          }
+        } catch (err) {
+          if (serialKeepReading) {
+            setStatusNote("Serial 讀取中斷：" + (err && err.message ? err.message : err));
+          }
+        } finally {
+          try { serialReader.releaseLock(); } catch (_) {}
+          serialReader = null;
+        }
+      }
     }
 
-    async function connectBt() {
-      const statusEl = $("btStatus");
-      const dotEl = $("btDot");
+    async function openPortWithFallback(port) {
+      // micro:bit WebUSB / DAP-Link 常見波特率為 115200；若失敗再試 9600
+      for (const baudRate of [115200, 9600]) {
+        try {
+          await port.open({ baudRate });
+          return baudRate;
+        } catch (e) {
+          if (baudRate === 9600) throw e;
+        }
+      }
+    }
 
+    async function connectSerial() {
+      const statusEl = $("serialStatus");
+      const dotEl = $("serialDot");
+
+      if (!("serial" in navigator)) {
+        statusEl.textContent = "瀏覽器不支援 Serial";
+        dotEl.className = "dot alert";
+        setStatusNote("請用桌面版 Chrome 或 Edge 開啟。");
+        return;
+      }
       if (!window.isSecureContext) {
         statusEl.textContent = "需 HTTPS 或 localhost";
         dotEl.className = "dot alert";
-        log("ERR BT: Web Bluetooth 需要安全環境（https:// 或 http://localhost），唔好直接開 file://");
-        return;
-      }
-
-      if (!navigator.bluetooth) {
-        statusEl.textContent = "瀏覽器不支援藍牙";
-        dotEl.className = "dot alert";
-        log("ERR BT: 此瀏覽器不支援 Web Bluetooth（請用 Chrome / Edge 或相容藍牙瀏覽器）");
+        setStatusNote("目前非安全環境（例如 file://），請用 localhost 或 HTTPS 開啟。");
         return;
       }
 
       try {
-        statusEl.textContent = "搜尋 micro:bit 中…";
-        log("INFO: 正在開啟藍牙裝置選擇器…");
+        statusEl.textContent = "選擇 micro:bit 連接埠…";
+        // 不加 filters，避免部分 micro:bit 韌體 VID/PID 唔匹配令彈窗冇顯示裝置
+        const port = await navigator.serial.requestPort();
+        const usedBaud = await openPortWithFallback(port);
 
-        let device;
-        try {
-          device = await navigator.bluetooth.requestDevice({
-            filters: [{ namePrefix: "BBC micro:bit" }],
-            optionalServices: [UART_SERVICE_UUID]
-          });
-        } catch (filterErr) {
-          if (filterErr && filterErr.name === "NotFoundError") {
-            // 若改過廣播名或掃唔到 BBC micro:bit 前綴，改用 acceptAllDevices 方便除錯
-            device = await navigator.bluetooth.requestDevice({
-              acceptAllDevices: true,
-              optionalServices: [UART_SERVICE_UUID]
-            });
-          } else {
-            throw filterErr;
-          }
-        }
+        serialPort = port;
+        serialKeepReading = true;
+        serialLineBuf = "";
+        serialReadLoopPromise = readSerialLoop(port);
 
-        btDevice = device;
-        btDevice.addEventListener("gattserverdisconnected", () => {
-          $("btnBtConnect").disabled = false;
-          $("btnBtDisconnect").disabled = true;
-          dotEl.className = "dot";
-          statusEl.textContent = "藍牙已斷線";
-          log("INFO: Bluetooth 已斷線");
-        });
-
-        const server = await btDevice.gatt.connect();
-        const service = await server.getPrimaryService(UART_SERVICE_UUID);
-        btRx = await service.getCharacteristic(UART_RX_UUID);
-        await btRx.startNotifications();
-        btRx.addEventListener("characteristicvaluechanged", onBtNotify);
-        try {
-          btTx = await service.getCharacteristic(UART_TX_UUID);
-        } catch (_) {
-          btTx = null;
-        }
-
-        $("btnBtConnect").disabled = true;
-        $("btnBtDisconnect").disabled = false;
+        $("btnSerialConnect").disabled = true;
+        $("btnSerialDisconnect").disabled = false;
         dotEl.className = "dot ok";
-        statusEl.textContent = "已連線：" + (btDevice.name || "micro:bit");
-        log("INFO: 已連接 micro:bit UART");
+        statusEl.textContent = "Serial 已連線";
+        setStatusNote(`已連接 micro:bit Serial (${usedBaud} baud)。`);
       } catch (e) {
         dotEl.className = "dot";
         statusEl.textContent = "連線取消或失敗";
-        log("ERR BT: " + (e && (e.name || e.message) ? `${e.name || ""}: ${e.message || e}` : e));
+        const msg = e && e.message ? e.message : String(e);
+        if (/already open/i.test(msg)) {
+          setStatusNote("連接埠已被佔用（例如 MakeCode 仍開住 Serial/Console），請先關閉後再試。");
+        } else {
+          setStatusNote("Serial 連線失敗：" + msg);
+        }
       }
     }
 
-    async function disconnectBt() {
+    async function disconnectSerial() {
+      serialKeepReading = false;
       try {
-        if (btRx) {
-          btRx.removeEventListener("characteristicvaluechanged", onBtNotify);
-          await btRx.stopNotifications().catch(() => {});
+        if (serialReader) {
+          await serialReader.cancel().catch(() => {});
         }
-        if (btDevice && btDevice.gatt && btDevice.gatt.connected) btDevice.gatt.disconnect();
+        if (serialReadLoopPromise) {
+          await serialReadLoopPromise.catch(() => {});
+        }
+        if (serialPort) {
+          await serialPort.close().catch(() => {});
+        }
       } finally {
-        btRx = null; btTx = null;
-        $("btnBtConnect").disabled = false;
-        $("btnBtDisconnect").disabled = true;
-        $("btDot").className = "dot";
-        $("btStatus").textContent = "藍牙未連線";
+        serialReader = null;
+        serialReadLoopPromise = null;
+        serialPort = null;
+        serialLineBuf = "";
+        $("btnSerialConnect").disabled = false;
+        $("btnSerialDisconnect").disabled = true;
+        $("serialDot").className = "dot";
+        $("serialStatus").textContent = "Serial 未連線";
+        setStatusNote("已斷開 Serial 連線。");
       }
     }
+
+    const video = $("video"), overlay = $("overlay"), ctx = overlay.getContext("2d");
+    const sampleCanvas = document.createElement("canvas"); sampleCanvas.width = 64; sampleCanvas.height = 48;
+    const sampleCtx = sampleCanvas.getContext("2d", { willReadFrequently: true });
+    let stream = null, prevFrame = null, rafId = null, monitoring = false, recordingPose = null, recordUntil = 0, fallStartMs = null;
 
     async function refreshCameras() {
       if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
-      const devices = await navigator.mediaDevices.enumerateDevices();
-      const cams = devices.filter((d) => d.kind === "videoinput");
-      const sel = $("camSelect");
-      sel.innerHTML = cams.length
+      const cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput");
+      $("camSelect").innerHTML = cams.length
         ? cams.map((c, i) => `<option value="${c.deviceId}">${c.label || "USB 鏡頭 " + (i + 1)}</option>`).join("")
         : `<option value="">未有鏡頭</option>`;
     }
@@ -673,248 +323,111 @@
     async function openCamera() {
       try {
         const deviceId = $("camSelect").value;
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: deviceId ? { deviceId: { exact: deviceId } } : true,
-          audio: false
-        });
-        video.srcObject = stream;
-        await video.play();
-        await refreshCameras();
-
-        overlay.width = video.videoWidth || 640;
-        overlay.height = video.videoHeight || 480;
-        $("camPlaceholder").classList.add("hidden");
-        video.classList.add("active");
-        overlay.classList.add("active");
-        $("btnStopCam").disabled = false;
-        $("modelStatus").textContent = "AI 姿態模型已就緒（在本機運行）";
-        loopFrame();
-      } catch (e) {
-        log("ERR CAM: " + (e.message || e));
-      }
+        stream = await navigator.mediaDevices.getUserMedia({ video: deviceId ? { deviceId: { exact: deviceId } } : true, audio: false });
+        video.srcObject = stream; await video.play(); await refreshCameras();
+        overlay.width = video.videoWidth || 640; overlay.height = video.videoHeight || 480;
+        $("camPlaceholder").classList.add("hidden"); video.classList.add("active"); overlay.classList.add("active");
+        $("btnStopCam").disabled = false; loopFrame();
+      } catch (e) { setStatusNote("開啟鏡頭失敗：" + (e && e.message ? e.message : e)); }
     }
 
     function stopCamera() {
       if (rafId) cancelAnimationFrame(rafId);
-      rafId = null;
       if (stream) stream.getTracks().forEach((t) => t.stop());
-      stream = null;
-      prevFrame = null;
-      video.classList.remove("active");
-      overlay.classList.remove("active");
-      $("camPlaceholder").classList.remove("hidden");
-      $("btnStopCam").disabled = true;
-      ctx.clearRect(0, 0, overlay.width, overlay.height);
+      stream = null; prevFrame = null;
+      video.classList.remove("active"); overlay.classList.remove("active"); $("camPlaceholder").classList.remove("hidden");
+      $("btnStopCam").disabled = true; ctx.clearRect(0, 0, overlay.width, overlay.height);
     }
 
     function extractFeatures() {
-      sampleCtx.drawImage(video, 0, 0, sampleCanvas.width, sampleCanvas.height);
-      const data = sampleCtx.getImageData(0, 0, sampleCanvas.width, sampleCanvas.height).data;
-      const w = sampleCanvas.width, h = sampleCanvas.height;
-      const feat = [];
-      const rows = 6;
-      for (let r = 0; r < rows; r++) {
-        let sum = 0, diffSum = 0, count = 0;
-        const y0 = Math.floor((r * h) / rows);
-        const y1 = Math.floor(((r + 1) * h) / rows);
-        for (let y = y0; y < y1; y++) {
-          for (let x = 0; x < w; x++) {
-            const idx = (y * w + x) * 4;
-            const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
-            sum += lum;
-            if (prevFrame) diffSum += Math.abs(lum - prevFrame[idx / 4]);
-            count++;
-          }
+      sampleCtx.drawImage(video, 0, 0, 64, 48);
+      const data = sampleCtx.getImageData(0, 0, 64, 48).data, feat = [];
+      for (let r = 0; r < 6; r++) {
+        let sum = 0, diff = 0, n = 0;
+        for (let y = r * 8; y < (r + 1) * 8; y++) for (let x = 0; x < 64; x++) {
+          const idx = (y * 64 + x) * 4, lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+          sum += lum; if (prevFrame) diff += Math.abs(lum - prevFrame[y * 64 + x]); n++;
         }
-        feat.push(sum / (count * 255));
-        feat.push(diffSum / (count * 255));
+        feat.push(sum / (n * 255), diff / (n * 255));
       }
-      const gray = new Float32Array(w * h);
-      for (let i = 0; i < w * h; i++) {
-        const idx = i * 4;
-        gray[i] = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
-      }
+      const gray = new Float32Array(64 * 48);
+      for (let i = 0; i < 64 * 48; i++) gray[i] = 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2];
       prevFrame = gray;
       return feat;
     }
 
-    function distSq(a, b) {
-      let s = 0;
-      for (let i = 0; i < a.length; i++) {
-        const d = a[i] - b[i];
-        s += d * d;
-      }
-      return s;
-    }
-
     function classifyPose(feat) {
-      const keys = ["stand", "sit", "fall"];
-      const totalSamples = keys.reduce((acc, k) => acc + samples[k].length, 0);
-      if (totalSamples === 0) return { stand: 0, sit: 0, fall: 0 };
-
       const scores = { stand: 0, sit: 0, fall: 0 };
-      for (const k of keys) {
+      for (const k of ["stand", "sit", "fall"]) {
         if (!samples[k].length) continue;
-        let minD = Infinity;
-        for (const s of samples[k]) {
-          const d = distSq(feat, s);
-          if (d < minD) minD = d;
-        }
+        const minD = Math.min(...samples[k].map((s) => s.reduce((acc, v, i) => acc + (v - feat[i]) ** 2, 0)));
         scores[k] = 1 / (1 + minD * 8);
       }
       const sum = scores.stand + scores.sit + scores.fall || 1;
-      return {
-        stand: scores.stand / sum,
-        sit: scores.sit / sum,
-        fall: scores.fall / sum
-      };
+      return { stand: scores.stand / sum, sit: scores.sit / sum, fall: scores.fall / sum };
     }
 
     function updateSampleUI() {
-      const minGoal = 10;
       for (const k of ["stand", "sit", "fall"]) {
-        const n = samples[k].length;
-        const cap = k === "stand" ? "sampleCountStand" : k === "sit" ? "sampleCountSit" : "sampleCountFall";
-        const bar = k === "stand" ? "sampleBarStand" : k === "sit" ? "sampleBarSit" : "sampleBarFall";
-        $(cap).textContent = `${n} 個樣本 ${n >= minGoal ? "✓" : ""}`;
-        $(bar).style.width = Math.min(100, (n / minGoal) * 100) + "%";
+        const n = samples[k].length, cap = k[0].toUpperCase() + k.slice(1);
+        $("sampleCount" + cap).textContent = `${n} 個樣本 ${n >= 10 ? "✓" : ""}`;
+        $("sampleBar" + cap).style.width = Math.min(100, n * 10) + "%";
       }
     }
 
     function loopFrame() {
       if (!stream) return;
-      const mirror = $("chkMirror").checked;
-      const privacy = $("chkPrivacy").checked;
-      video.classList.toggle("mirrored", mirror);
-      overlay.classList.toggle("mirrored", mirror);
-
+      video.classList.toggle("mirrored", $("chkMirror").checked);
+      overlay.classList.toggle("mirrored", $("chkMirror").checked);
       ctx.clearRect(0, 0, overlay.width, overlay.height);
-      if (privacy) {
-        ctx.fillStyle = "#14221e";
-        ctx.fillRect(0, 0, overlay.width, overlay.height);
-      }
-
-      const feat = extractFeatures();
-      const now = Date.now();
-
-      if (recordingPose && now < recordUntil) {
-        samples[recordingPose].push(feat);
-        updateSampleUI();
-        ctx.strokeStyle = "#22c55e";
-        ctx.lineWidth = 6;
-        ctx.strokeRect(8, 8, overlay.width - 16, overlay.height - 16);
-      } else if (recordingPose && now >= recordUntil) {
-        log(`INFO: 完成錄製「${recordingPose}」，現有 ${samples[recordingPose].length} 個樣本`);
-        recordingPose = null;
-      }
-
+      if ($("chkPrivacy").checked) { ctx.fillStyle = "#14221e"; ctx.fillRect(0, 0, overlay.width, overlay.height); }
+      const feat = extractFeatures(), now = Date.now();
+      if (recordingPose && now < recordUntil) { samples[recordingPose].push(feat); updateSampleUI(); }
+      else if (recordingPose) { setStatusNote(`完成錄製「${recordingPose}」。`); recordingPose = null; }
       if (monitoring) {
-        const probs = classifyPose(feat);
-        $("pctStand").textContent = Math.round(probs.stand * 100) + "%";
-        $("pctSit").textContent = Math.round(probs.sit * 100) + "%";
-        $("pctFall").textContent = Math.round(probs.fall * 100) + "%";
-        $("barStand").style.width = (probs.stand * 100) + "%";
-        $("barSit").style.width = (probs.sit * 100) + "%";
-        $("barFall").style.width = (probs.fall * 100) + "%";
-
-        const holdMs = Math.max(1, Number($("inpHoldSec").value || 3)) * 1000;
-        if (probs.fall > 0.55 && samples.fall.length > 0) {
-          if (!fallStartMs) fallStartMs = now;
-          if (now - fallStartMs >= holdMs && !fallAlertActive) {
-            setFallAlert(true, "AI 鏡頭偵測跌倒持續");
-            recordCsv("ai_fall", "fall", 1);
-            log("ALERT: AI 鏡頭偵測跌倒持續超過設定秒數");
-          }
-        } else {
-          fallStartMs = null;
+        const p = classifyPose(feat);
+        for (const k of ["stand", "sit", "fall"]) {
+          const cap = k[0].toUpperCase() + k.slice(1);
+          $("pct" + cap).textContent = Math.round(p[k] * 100) + "%";
+          $("bar" + cap).style.width = (p[k] * 100) + "%";
         }
+        const holdMs = Math.max(1, Number($("inpHoldSec").value || 3)) * 1000;
+        if (p.fall > 0.55 && samples.fall.length) {
+          fallStartMs = fallStartMs || now;
+          if (now - fallStartMs >= holdMs) { setFallAlert(true, "AI 鏡頭偵測跌倒持續"); }
+        } else fallStartMs = null;
       }
-
       rafId = requestAnimationFrame(loopFrame);
     }
 
-    function startRecording(pose) {
-      if (!stream) {
-        log("WARN: 請先開啟鏡頭再錄製姿勢");
-        return;
+    document.addEventListener("DOMContentLoaded", () => {
+      $("btnSerialConnect").addEventListener("click", connectSerial);
+      $("btnSerialDisconnect").addEventListener("click", disconnectSerial);
+      $("btnOpenCam").addEventListener("click", openCamera);
+      $("btnOpenCamHero").addEventListener("click", openCamera);
+      $("btnStopCam").addEventListener("click", stopCamera);
+      document.querySelectorAll("[data-record]").forEach((b) => b.addEventListener("click", () => {
+        if (!stream) return setStatusNote("請先開啟鏡頭再錄製姿勢。");
+        const cd = Number($("selCountdown").value || 0), dur = Number($("selDuration").value || 3);
+        setTimeout(() => { recordingPose = b.dataset.record; recordUntil = Date.now() + dur * 1000; }, cd * 1000);
+      }));
+      document.querySelectorAll("[data-clear]").forEach((b) => b.addEventListener("click", () => { samples[b.dataset.clear] = []; updateSampleUI(); }));
+      $("btnClearAllSamples").addEventListener("click", () => { samples.stand = samples.sit = samples.fall = []; updateSampleUI(); });
+      $("btnToggleMonitor").addEventListener("click", () => { monitoring = !monitoring; $("btnToggleMonitor").textContent = monitoring ? "停止監測" : "開始監測"; $("monitorTitle").textContent = monitoring ? "正在監測中" : "已暫停監測"; });
+      $("btnResetFall").addEventListener("click", () => { fallStartMs = null; setFallAlert(false); });
+      $("btnExportModel").addEventListener("click", () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(samples)], { type: "application/json" })); a.download = "fall-pose-model.json"; a.click(); });
+      $("btnImportModel").addEventListener("click", () => $("fileModel").click());
+      $("fileModel").addEventListener("change", async (e) => { const f = e.target.files[0]; if (!f) return; const d = JSON.parse(await f.text()); for (const k of ["stand", "sit", "fall"]) if (Array.isArray(d[k])) samples[k] = d[k]; updateSampleUI(); });
+
+      if (!("serial" in navigator)) {
+        setStatusNote("此瀏覽器不支援 Web Serial，請改用桌面版 Chrome 或 Edge。");
+      } else if (!window.isSecureContext) {
+        setStatusNote("偵測到非安全環境（例如 file://），Web Serial 會被封鎖；請用 localhost 或 HTTPS 開啟。");
       }
-      const cdSec = Number($("selCountdown").value || 0);
-      const durSec = Number($("selDuration").value || 3);
-      log(`INFO: ${cdSec} 秒後開始錄製「${pose}」（${durSec} 秒）`);
-      setTimeout(() => {
-        recordingPose = pose;
-        recordUntil = Date.now() + durSec * 1000;
-      }, cdSec * 1000);
-    }
 
-    $("btnBtConnect").onclick = connectBt;
-    $("btnBtDisconnect").onclick = disconnectBt;
-    $("btnOpenCam").onclick = openCamera;
-    $("btnOpenCamHero").onclick = openCamera;
-    $("btnStopCam").onclick = stopCamera;
-
-    document.querySelectorAll("[data-record]").forEach((btn) => {
-      btn.onclick = () => startRecording(btn.dataset.record);
-    });
-    document.querySelectorAll("[data-clear]").forEach((btn) => {
-      btn.onclick = () => {
-        samples[btn.dataset.clear] = [];
-        updateSampleUI();
-      };
-    });
-    $("btnClearAllSamples").onclick = () => {
-      samples.stand = []; samples.sit = []; samples.fall = [];
+      refreshCameras();
       updateSampleUI();
-    };
-
-    $("btnToggleMonitor").onclick = () => {
-      monitoring = !monitoring;
-      $("btnToggleMonitor").textContent = monitoring ? "停止監測" : "開始監測";
-      $("monitorTitle").textContent = monitoring ? "正在監測中" : "已暫停監測";
-      $("monitorDesc").textContent = monitoring
-        ? "即時比對站立、坐下／蹲下與跌倒／平躺特徵。"
-        : "監測已暫停，可隨時重新開始。";
-    };
-
-    $("btnResetFall").onclick = () => {
-      fallStartMs = null;
-      setFallAlert(false);
-      recordCsv("ui", "fall_reset", 0);
-    };
-
-    $("btnExportModel").onclick = () => {
-      const blob = new Blob([JSON.stringify(samples)], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "fall-pose-model.json";
-      a.click();
-    };
-    $("btnImportModel").onclick = () => $("fileModel").click();
-    $("fileModel").onchange = async (e) => {
-      const f = e.target.files[0];
-      if (!f) return;
-      const data = JSON.parse(await f.text());
-      for (const k of ["stand", "sit", "fall"]) {
-        if (Array.isArray(data[k])) samples[k] = data[k];
-      }
-      updateSampleUI();
-      log("INFO: 已匯入姿勢模型");
-    };
-
-    $("btnClearLog").onclick = () => { logEl.textContent = ""; csvRows.length = 0; };
-    $("btnExportCsv").onclick = () => {
-      if (!csvRows.length) return;
-      const csv = ["time,source,key,value", ...csvRows.map((r) => `${r.time},${r.source},${r.key},${r.value}`)].join("
-");
-      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `safety-monitor-${Date.now()}.csv`;
-      a.click();
-    };
-
-    refreshCameras();
-    updateSampleUI();
+    });
   </script>
 </body>
 </html>
