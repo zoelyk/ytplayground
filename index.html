@@ -573,35 +573,74 @@
     }
 
     async function connectBt() {
-      if (!navigator.bluetooth) {
-        log("ERR: 此瀏覽器不支援 Web Bluetooth");
+      const statusEl = $("btStatus");
+      const dotEl = $("btDot");
+
+      if (!window.isSecureContext) {
+        statusEl.textContent = "需 HTTPS 或 localhost";
+        dotEl.className = "dot alert";
+        log("ERR BT: Web Bluetooth 需要安全環境（https:// 或 http://localhost），唔好直接開 file://");
         return;
       }
+
+      if (!navigator.bluetooth) {
+        statusEl.textContent = "瀏覽器不支援藍牙";
+        dotEl.className = "dot alert";
+        log("ERR BT: 此瀏覽器不支援 Web Bluetooth（請用 Chrome / Edge 或相容藍牙瀏覽器）");
+        return;
+      }
+
       try {
-        btDevice = await navigator.bluetooth.requestDevice({
-          filters: [{ namePrefix: "BBC micro:bit" }],
-          optionalServices: [UART_SERVICE_UUID]
-        });
+        statusEl.textContent = "搜尋 micro:bit 中…";
+        log("INFO: 正在開啟藍牙裝置選擇器…");
+
+        let device;
+        try {
+          device = await navigator.bluetooth.requestDevice({
+            filters: [{ namePrefix: "BBC micro:bit" }],
+            optionalServices: [UART_SERVICE_UUID]
+          });
+        } catch (filterErr) {
+          if (filterErr && filterErr.name === "NotFoundError") {
+            // 若改過廣播名或掃唔到 BBC micro:bit 前綴，改用 acceptAllDevices 方便除錯
+            device = await navigator.bluetooth.requestDevice({
+              acceptAllDevices: true,
+              optionalServices: [UART_SERVICE_UUID]
+            });
+          } else {
+            throw filterErr;
+          }
+        }
+
+        btDevice = device;
         btDevice.addEventListener("gattserverdisconnected", () => {
           $("btnBtConnect").disabled = false;
           $("btnBtDisconnect").disabled = true;
-          $("btDot").className = "dot";
-          $("btStatus").textContent = "藍牙已斷線";
+          dotEl.className = "dot";
+          statusEl.textContent = "藍牙已斷線";
           log("INFO: Bluetooth 已斷線");
         });
+
         const server = await btDevice.gatt.connect();
         const service = await server.getPrimaryService(UART_SERVICE_UUID);
         btRx = await service.getCharacteristic(UART_RX_UUID);
         await btRx.startNotifications();
         btRx.addEventListener("characteristicvaluechanged", onBtNotify);
-        try { btTx = await service.getCharacteristic(UART_TX_UUID); } catch (_) { btTx = null; }
+        try {
+          btTx = await service.getCharacteristic(UART_TX_UUID);
+        } catch (_) {
+          btTx = null;
+        }
+
         $("btnBtConnect").disabled = true;
         $("btnBtDisconnect").disabled = false;
-        $("btDot").className = "dot ok";
-        $("btStatus").textContent = "已連線：" + (btDevice.name || "micro:bit");
+        dotEl.className = "dot ok";
+        statusEl.textContent = "已連線：" + (btDevice.name || "micro:bit");
         log("INFO: 已連接 micro:bit UART");
       } catch (e) {
-        log("ERR BT: " + (e.message || e));
+        dotEl.className = "dot";
+        statusEl.textContent = "連線取消或失敗";
+        log("ERR BT: " + (e && (e.name || e.message) ? `${e.name || ""}: ${e.message || e}` : e));
       }
     }
 
