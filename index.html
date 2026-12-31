@@ -18,9 +18,10 @@
     .topbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
     .topbar h1 { margin: 0; font-size: 1.5rem; }
     .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 9px 14px; border-radius: 10px; font-weight: 600; cursor: pointer; }
+    button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 9px 14px; border-radius: 10px; font-weight: 600; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: none; }
     button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
     button.danger-btn { background: var(--danger-soft); color: var(--danger); border-color: #f3c4c4; }
+    button.holding { background: #0f4c45; color: #fff; border-color: #0f4c45; box-shadow: 0 0 0 3px rgba(24,111,101,0.25); }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
     .pill { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 999px; background: var(--surface-soft); border: 1px solid var(--line); font-size: 0.85rem; }
     .dot { width: 9px; height: 9px; border-radius: 50%; background: #9aa69f; }
@@ -40,11 +41,14 @@
     .cam-placeholder.hidden { display: none; }
     .cam-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
     .pose-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; border: 1px solid var(--line); background: var(--surface-soft); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+    .pose-row.recording { border-color: var(--accent); background: #e8f4f2; }
     .bar-wrap { height: 6px; background: #dfe5dc; border-radius: 999px; overflow: hidden; margin-top: 6px; }
-    .bar { height: 100%; width: 0%; background: var(--accent); }
+    .bar { height: 100%; width: 0%; background: var(--accent); transition: width 0.08s linear; }
     .alert-banner { margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--danger-soft); color: var(--danger); font-weight: 700; display: none; }
     .alert-banner.active { display: block; }
-    .status-note { font-size: 0.85rem; color: var(--muted); min-height: 1.2em; }
+    .status-note { font-size: 0.85rem; color: var(--muted); min-height: 1.2em; word-break: break-all; }
+    .raw-preview { margin-top: 6px; font-size: 0.8rem; color: var(--accent); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
+    .skeleton-badge { font-size: 0.8rem; color: var(--muted); margin-left: auto; }
   </style>
 </head>
 <body>
@@ -95,6 +99,8 @@
             <button id="btnStopCam" type="button" disabled>關閉鏡頭</button>
             <label><input type="checkbox" id="chkMirror" checked /> 鏡像</label>
             <label><input type="checkbox" id="chkPrivacy" /> 私隱模式</label>
+            <label><input type="checkbox" id="chkSkeleton" checked /> 骨架點點</label>
+            <span class="skeleton-badge" id="poseEngineStatus">骨架引擎：載入中…</span>
           </div>
         </div>
 
@@ -107,7 +113,6 @@
             </div>
           </div>
           <div style="margin-top:10px;">站立 <span id="pctStand">0%</span><div class="bar-wrap"><div class="bar" id="barStand"></div></div></div>
-          <div style="margin-top:8px;">坐下 / 蹲下 <span id="pctSit">0%</span><div class="bar-wrap"><div class="bar" id="barSit"></div></div></div>
           <div style="margin-top:8px;">跌倒 / 平躺 <span id="pctFall">0%</span><div class="bar-wrap"><div class="bar" id="barFall" style="background:var(--danger);"></div></div></div>
           <div class="alert-banner" id="alertBanner">⚠️ 偵測到跌倒／平躺持續超過設定秒數！</div>
         </div>
@@ -115,14 +120,12 @@
 
       <div class="col">
         <div class="card">
-          <h3 style="margin-top:0;">1. 學習姿勢</h3>
+          <h3 style="margin-top:0;">1. 學習姿勢（長按錄製，鬆開停止）</h3>
           <div class="btn-row" style="margin-bottom:10px;">
-            <label>倒數 <select id="selCountdown"><option value="0">0s</option><option value="3">3s</option><option value="5" selected>5s</option></select></label>
-            <label>錄製 <select id="selDuration"><option value="2">2s</option><option value="3" selected>3s</option><option value="5">5s</option></select></label>
+            <label>取樣間隔 <select id="selSampleMs"><option value="120" selected>約 8 張/秒</option><option value="200">5 張/秒</option><option value="60">滿幀</option></select></label>
           </div>
-          <div class="pose-row"><div><strong>站立</strong><div id="sampleCountStand">0 個樣本</div><div class="bar-wrap"><div class="bar" id="sampleBarStand"></div></div></div><div class="btn-row"><button type="button" data-record="stand">錄製</button><button type="button" data-clear="stand">清除</button></div></div>
-          <div class="pose-row"><div><strong>坐下 / 蹲下</strong><div id="sampleCountSit">0 個樣本</div><div class="bar-wrap"><div class="bar" id="sampleBarSit"></div></div></div><div class="btn-row"><button type="button" data-record="sit">錄製</button><button type="button" data-clear="sit">清除</button></div></div>
-          <div class="pose-row"><div><strong>跌倒 / 平躺</strong><div id="sampleCountFall">0 個樣本</div><div class="bar-wrap"><div class="bar" id="sampleBarFall"></div></div></div><div class="btn-row"><button type="button" data-record="fall">錄製</button><button type="button" data-clear="fall">清除</button></div></div>
+          <div class="pose-row" id="rowStand"><div><strong>站立</strong><div id="sampleCountStand">0 個樣本</div><div class="bar-wrap"><div class="bar" id="sampleBarStand"></div></div></div><div class="btn-row"><button type="button" data-hold="stand">長按錄製</button><button type="button" data-clear="stand">清除</button></div></div>
+          <div class="pose-row" id="rowFall"><div><strong>跌倒 / 平躺</strong><div id="sampleCountFall">0 個樣本</div><div class="bar-wrap"><div class="bar" id="sampleBarFall"></div></div></div><div class="btn-row"><button type="button" data-hold="fall">長按錄製</button><button type="button" data-clear="fall">清除</button></div></div>
           <div class="btn-row">
             <button id="btnExportModel" type="button">匯出模型</button>
             <button id="btnImportModel" type="button">匯入模型</button>
@@ -134,6 +137,7 @@
           <h3 style="margin-top:0;">2. 監測與警報</h3>
           <label>持續秒數 <input type="number" id="inpHoldSec" min="1" max="30" value="3" style="width:70px;" /> 秒</label>
           <div class="status-note" id="statusNote" style="margin-top:10px;">準備就緒。</div>
+          <div class="raw-preview" id="rawPreview">最新收到 Serial：未有資料</div>
         </div>
       </div>
     </div>
@@ -145,13 +149,70 @@
     let serialReadLoopPromise = null;
     let serialKeepReading = false;
     let serialLineBuf = "";
+    let serialRxCount = 0;
     let countValue = 0;
 
-    const samples = { stand: [], sit: [], fall: [] };
+    const POSES = ["stand", "fall"];
+    const POSE_LABELS = { stand: "站立", fall: "跌倒 / 平躺" };
+    const samples = { stand: [], fall: [] };
     const $ = (id) => document.getElementById(id);
 
     function setStatusNote(msg) {
-      $("statusNote").textContent = msg;
+      const el = $("statusNote");
+      if (el) el.textContent = msg;
+    }
+
+    window.addEventListener("error", (ev) => {
+      setStatusNote("JS 錯誤：" + (ev.message || "") + " (行 " + (ev.lineno || "?") + ")");
+    });
+
+    let audioCtx = null;
+    let alarmTimer = null;
+    let lastSentAlertState = null;
+
+    function playAlarmBeep() {
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        if (!audioCtx) audioCtx = new AudioContextClass();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.14, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.36);
+      } catch (_) {}
+    }
+
+    function startWebAlarm() {
+      if (alarmTimer) return;
+      playAlarmBeep();
+      alarmTimer = setInterval(playAlarmBeep, 900);
+    }
+
+    function stopWebAlarm() {
+      if (alarmTimer) {
+        clearInterval(alarmTimer);
+        alarmTimer = null;
+      }
+    }
+
+    async function sendSerialLine(line) {
+      if (!serialPort || !serialPort.writable) return;
+      const writer = serialPort.writable.getWriter();
+      try {
+        await writer.write(new TextEncoder().encode(line + "\n"));
+      } catch (_) {
+      } finally {
+        try { writer.releaseLock(); } catch (_) {}
+      }
     }
 
     function setFallAlert(active, reason = "") {
@@ -161,38 +222,124 @@
       $("alertBanner").classList.toggle("active", active);
       const connected = !!(serialPort && serialPort.readable);
       $("serialDot").className = "dot " + (active ? "alert" : (connected ? "ok" : ""));
-    }
 
-    function handleSerialLine(raw) {
-      const line = String(raw || "").replace(/ /g, "").trim();
-      if (!line) return;
-
-      const mCount = line.match(/^count\s*[:=：]\s*([+-]?\d+)$/i);
-      if (mCount) {
-        const n = parseInt(mCount[1], 10);
-        if (!Number.isNaN(n)) {
-          countValue = n;
-          $("valCount").textContent = String(countValue);
-          $("countSource").textContent = "已由 Serial count: 更新";
-        }
-        return;
+      if (active) {
+        startWebAlarm();
+      } else {
+        stopWebAlarm();
       }
 
-      if (/^count$/i.test(line)) {
+      if (lastSentAlertState !== active) {
+        lastSentAlertState = active;
+        sendSerialLine(active ? "ALERT:FALL" : "ALERT:OK");
+      }
+    }
+
+    function stripLineBreaks(str) {
+      let out = "";
+      for (let i = 0; i < str.length; i++) {
+        const c = str.charCodeAt(i);
+        if (c === 10 || c === 13) out += " ";
+        else out += str.charAt(i);
+      }
+      return out.trim();
+    }
+
+    function parseLeadingNumber(str) {
+      const s = String(str || "").trim();
+      let out = "";
+      let started = false;
+      let dotSeen = false;
+      for (let i = 0; i < s.length; i++) {
+        const c = s.charCodeAt(i);
+        if (!started && (c === 43 || c === 45)) { out += s.charAt(i); started = true; continue; }
+        if (c >= 48 && c <= 57) { out += s.charAt(i); started = true; continue; }
+        if (c === 46 && !dotSeen && started) { out += "."; dotSeen = true; continue; }
+        if (started) break;
+      }
+      if (!out || out === "+" || out === "-") return NaN;
+      return Number(out);
+    }
+
+    function applyCount(val) {
+      if (Number.isNaN(val)) return;
+      countValue = Math.trunc(val);
+      $("valCount").textContent = String(countValue);
+      $("countSource").textContent = "已由 Serial 更新";
+    }
+
+    function applyTemp(val) {
+      if (Number.isNaN(val)) return;
+      const formatted = (Math.round(val * 10) / 10).toFixed(1).replace(".0", "");
+      $("valTemp").textContent = formatted;
+      $("tempSource").textContent = "已由 Serial 更新";
+    }
+
+    function parseTextForMetrics(text) {
+      const s = String(text || "").trim();
+      if (!s) return;
+      const lower = s.toLowerCase();
+
+      if (lower === "count" || lower === "countperson") {
         countValue += 1;
         $("valCount").textContent = String(countValue);
         $("countSource").textContent = "已由 Serial Count 遞增";
         return;
       }
 
-      const mTemp = line.match(/^temp\s*[:=：]\s*([+-]?\d+(?:\.\d+)?)$/i);
-      if (mTemp) {
-        const t = parseFloat(mTemp[1]);
-        if (!Number.isNaN(t)) {
-          const formatted = t.toFixed(1).replace(/\.0$/, "");
-          $("valTemp").textContent = formatted;
-          $("tempSource").textContent = "已由 Serial temp: 更新";
+      const seps = [":", "：", "="];
+      for (let i = 0; i < seps.length; i++) {
+        const sep = seps[i];
+        const idx = s.indexOf(sep);
+        if (idx > 0) {
+          const key = s.slice(0, idx).trim().toLowerCase();
+          const val = parseLeadingNumber(s.slice(idx + 1));
+          if (key.indexOf("count") >= 0) applyCount(val);
+          if (key.indexOf("temp") >= 0) applyTemp(val);
+          return;
         }
+      }
+
+      const cPos = lower.indexOf("count");
+      if (cPos >= 0) {
+        const after = lower.slice(cPos + 5).replace("person", "");
+        const n = parseLeadingNumber(after);
+        if (!Number.isNaN(n)) applyCount(n);
+      }
+      const tPos = lower.indexOf("temp");
+      if (tPos >= 0) {
+        const after = lower.slice(tPos + 4).replace("erature", "");
+        const n = parseLeadingNumber(after);
+        if (!Number.isNaN(n)) applyTemp(n);
+      }
+    }
+
+    function handleSerialChunk(chunk) {
+      const text = String(chunk || "");
+      if (!text) return;
+      serialRxCount += text.length;
+      const preview = $("rawPreview");
+      if (preview) {
+        const shown = stripLineBreaks(text);
+        preview.textContent = "最新收到 Serial (" + serialRxCount + " bytes)：" + (shown || "[空白/換行]");
+      }
+
+      serialLineBuf += text;
+      let outBuf = "";
+      for (let i = 0; i < serialLineBuf.length; i++) {
+        const code = serialLineBuf.charCodeAt(i);
+        if (code === 10 || code === 13) {
+          const line = outBuf.trim();
+          outBuf = "";
+          if (line) parseTextForMetrics(line);
+        } else {
+          outBuf += serialLineBuf.charAt(i);
+        }
+      }
+      serialLineBuf = outBuf;
+
+      if (serialLineBuf.length > 0 && serialLineBuf.length <= 80) {
+        parseTextForMetrics(serialLineBuf);
       }
     }
 
@@ -205,13 +352,7 @@
             const { value, done } = await serialReader.read();
             if (done) break;
             if (value) {
-              serialLineBuf += decoder.decode(value, { stream: true });
-              const parts = serialLineBuf.split(/?
-/);
-              serialLineBuf = parts.pop() || "";
-              for (const part of parts) {
-                handleSerialLine(part);
-              }
+              handleSerialChunk(decoder.decode(value, { stream: true }));
             }
           }
         } catch (err) {
@@ -226,7 +367,6 @@
     }
 
     async function openPortWithFallback(port) {
-      // micro:bit WebUSB / DAP-Link 常見波特率為 115200；若失敗再試 9600
       for (const baudRate of [115200, 9600]) {
         try {
           await port.open({ baudRate });
@@ -256,25 +396,26 @@
 
       try {
         statusEl.textContent = "選擇 micro:bit 連接埠…";
-        // 不加 filters，避免部分 micro:bit 韌體 VID/PID 唔匹配令彈窗冇顯示裝置
         const port = await navigator.serial.requestPort();
         const usedBaud = await openPortWithFallback(port);
 
         serialPort = port;
         serialKeepReading = true;
         serialLineBuf = "";
+        serialRxCount = 0;
         serialReadLoopPromise = readSerialLoop(port);
 
         $("btnSerialConnect").disabled = true;
         $("btnSerialDisconnect").disabled = false;
         dotEl.className = "dot ok";
         statusEl.textContent = "Serial 已連線";
-        setStatusNote(`已連接 micro:bit Serial (${usedBaud} baud)。`);
+        setStatusNote("已連接 micro:bit Serial (" + usedBaud + " baud)。");
+        $("rawPreview").textContent = "最新收到 Serial：等待資料傳入…";
       } catch (e) {
         dotEl.className = "dot";
         statusEl.textContent = "連線取消或失敗";
         const msg = e && e.message ? e.message : String(e);
-        if (/already open/i.test(msg)) {
+        if (msg.toLowerCase().indexOf("already open") >= 0) {
           setStatusNote("連接埠已被佔用（例如 MakeCode 仍開住 Serial/Console），請先關閉後再試。");
         } else {
           setStatusNote("Serial 連線失敗：" + msg);
@@ -285,20 +426,16 @@
     async function disconnectSerial() {
       serialKeepReading = false;
       try {
-        if (serialReader) {
-          await serialReader.cancel().catch(() => {});
-        }
-        if (serialReadLoopPromise) {
-          await serialReadLoopPromise.catch(() => {});
-        }
-        if (serialPort) {
-          await serialPort.close().catch(() => {});
-        }
+        if (serialReader) await serialReader.cancel().catch(() => {});
+        if (serialReadLoopPromise) await serialReadLoopPromise.catch(() => {});
+        if (serialPort) await serialPort.close().catch(() => {});
       } finally {
         serialReader = null;
         serialReadLoopPromise = null;
         serialPort = null;
         serialLineBuf = "";
+        lastSentAlertState = null;
+        stopWebAlarm();
         $("btnSerialConnect").disabled = false;
         $("btnSerialDisconnect").disabled = true;
         $("serialDot").className = "dot";
@@ -310,14 +447,100 @@
     const video = $("video"), overlay = $("overlay"), ctx = overlay.getContext("2d");
     const sampleCanvas = document.createElement("canvas"); sampleCanvas.width = 64; sampleCanvas.height = 48;
     const sampleCtx = sampleCanvas.getContext("2d", { willReadFrequently: true });
-    let stream = null, prevFrame = null, rafId = null, monitoring = false, recordingPose = null, recordUntil = 0, fallStartMs = null;
+    let stream = null, prevFrame = null, rafId = null, monitoring = false;
+    let holdingPose = null, activeHoldBtn = null, lastSampleAt = 0, fallStartMs = null;
+
+    // MediaPipe Pose Landmarker (optional skeleton dots)
+    let poseLandmarker = null;
+    let poseBusy = false;
+    let latestLandmarks = null;
+    const POSE_CONNECTIONS = [
+      [11, 12], [11, 13], [13, 15], [12, 14], [14, 16],
+      [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28]
+    ];
+
+    async function initPoseEngine() {
+      const badge = $("poseEngineStatus");
+      try {
+        const vision = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs");
+        const fileset = await vision.FilesetResolver.forVisionTasks(
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+        );
+        poseLandmarker = await vision.PoseLandmarker.createFromOptions(fileset, {
+          baseOptions: {
+            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+            delegate: "GPU"
+          },
+          runningMode: "VIDEO",
+          numPoses: 1
+        });
+        if (badge) badge.textContent = "骨架引擎：MediaPipe Pose ✓";
+      } catch (err) {
+        poseLandmarker = null;
+        if (badge) badge.textContent = "骨架引擎：影像特徵備援";
+      }
+    }
+
+    function drawSkeleton(landmarks) {
+      if (!landmarks || !landmarks.length) return;
+      const w = overlay.width, h = overlay.height;
+      ctx.save();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#22d3ee";
+      for (let i = 0; i < POSE_CONNECTIONS.length; i++) {
+        const a = landmarks[POSE_CONNECTIONS[i][0]];
+        const b = landmarks[POSE_CONNECTIONS[i][1]];
+        if (!a || !b || (a.visibility !== undefined && a.visibility < 0.35) || (b.visibility !== undefined && b.visibility < 0.35)) continue;
+        ctx.beginPath();
+        ctx.moveTo(a.x * w, a.y * h);
+        ctx.lineTo(b.x * w, b.y * h);
+        ctx.stroke();
+      }
+      for (let i = 0; i < landmarks.length; i++) {
+        const lm = landmarks[i];
+        if (!lm || (lm.visibility !== undefined && lm.visibility < 0.35)) continue;
+        ctx.beginPath();
+        ctx.arc(lm.x * w, lm.y * h, 5, 0, Math.PI * 2);
+        ctx.fillStyle = "#facc15";
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = "#0f172a";
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function extractLandmarkFeatures(landmarks) {
+      const hipY = ((landmarks[23]?.y ?? 0.5) + (landmarks[24]?.y ?? 0.5)) * 0.5;
+      const shY = ((landmarks[11]?.y ?? 0.3) + (landmarks[12]?.y ?? 0.3)) * 0.5;
+      const noseY = landmarks[0]?.y ?? 0.2;
+      const feat = [noseY - hipY, shY - hipY];
+      for (let i = 0; i < landmarks.length; i++) {
+        const lm = landmarks[i];
+        feat.push(lm.x - 0.5, lm.y - hipY);
+      }
+      return feat;
+    }
+
+    function clearHoldState() {
+      holdingPose = null;
+      if (activeHoldBtn) {
+        activeHoldBtn.classList.remove("holding");
+        activeHoldBtn = null;
+      }
+      POSES.forEach((k) => {
+        const cap = k[0].toUpperCase() + k.slice(1);
+        const row = $("row" + cap);
+        if (row) row.classList.remove("recording");
+      });
+    }
 
     async function refreshCameras() {
       if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
       const cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput");
       $("camSelect").innerHTML = cams.length
-        ? cams.map((c, i) => `<option value="${c.deviceId}">${c.label || "USB 鏡頭 " + (i + 1)}</option>`).join("")
-        : `<option value="">未有鏡頭</option>`;
+        ? cams.map((c, i) => '<option value="' + c.deviceId + '">' + (c.label || "USB 鏡頭 " + (i + 1)) + "</option>").join("")
+        : '<option value="">未有鏡頭</option>';
     }
 
     async function openCamera() {
@@ -332,14 +555,15 @@
     }
 
     function stopCamera() {
+      clearHoldState();
       if (rafId) cancelAnimationFrame(rafId);
       if (stream) stream.getTracks().forEach((t) => t.stop());
-      stream = null; prevFrame = null;
+      stream = null; prevFrame = null; latestLandmarks = null;
       video.classList.remove("active"); overlay.classList.remove("active"); $("camPlaceholder").classList.remove("hidden");
       $("btnStopCam").disabled = true; ctx.clearRect(0, 0, overlay.width, overlay.height);
     }
 
-    function extractFeatures() {
+    function extractFallbackFeatures() {
       sampleCtx.drawImage(video, 0, 0, 64, 48);
       const data = sampleCtx.getImageData(0, 0, 64, 48).data, feat = [];
       for (let r = 0; r < 6; r++) {
@@ -357,22 +581,53 @@
     }
 
     function classifyPose(feat) {
-      const scores = { stand: 0, sit: 0, fall: 0 };
-      for (const k of ["stand", "sit", "fall"]) {
+      const scores = { stand: 0, fall: 0 };
+      for (const k of POSES) {
         if (!samples[k].length) continue;
-        const minD = Math.min(...samples[k].map((s) => s.reduce((acc, v, i) => acc + (v - feat[i]) ** 2, 0)));
-        scores[k] = 1 / (1 + minD * 8);
+        const minD = Math.min(...samples[k].map((s) => {
+          const len = Math.min(s.length, feat.length) || 1;
+          let sum = 0;
+          for (let i = 0; i < len; i++) {
+            const d = (s[i] || 0) - (feat[i] || 0);
+            sum += d * d;
+          }
+          return sum / len;
+        }));
+        scores[k] = 1 / (1 + minD * 18);
       }
-      const sum = scores.stand + scores.sit + scores.fall || 1;
-      return { stand: scores.stand / sum, sit: scores.sit / sum, fall: scores.fall / sum };
+      const sum = scores.stand + scores.fall || 1;
+      return { stand: scores.stand / sum, fall: scores.fall / sum };
     }
 
     function updateSampleUI() {
-      for (const k of ["stand", "sit", "fall"]) {
+      for (const k of POSES) {
         const n = samples[k].length, cap = k[0].toUpperCase() + k.slice(1);
-        $("sampleCount" + cap).textContent = `${n} 個樣本 ${n >= 10 ? "✓" : ""}`;
-        $("sampleBar" + cap).style.width = Math.min(100, n * 10) + "%";
+        $("sampleCount" + cap).textContent = n + " 個樣本 " + (n >= 10 ? "✓" : "");
+        $("sampleBar" + cap).style.width = Math.min(100, n * 4) + "%";
       }
+    }
+
+    function startHoldRecord(pose, btn) {
+      if (!stream) {
+        setStatusNote("請先開啟鏡頭再長按錄製姿勢。");
+        return;
+      }
+      clearHoldState();
+      holdingPose = pose;
+      activeHoldBtn = btn;
+      lastSampleAt = 0;
+      if (btn) btn.classList.add("holding");
+      const cap = pose[0].toUpperCase() + pose.slice(1);
+      if ($("row" + cap)) $("row" + cap).classList.add("recording");
+      setStatusNote("長按錄製中：「" + (POSE_LABELS[pose] || pose) + "」（鬆開停止）");
+    }
+
+    function stopHoldRecord() {
+      if (!holdingPose) return;
+      const pose = holdingPose;
+      const count = samples[pose].length;
+      clearHoldState();
+      setStatusNote("已停止錄製「" + (POSE_LABELS[pose] || pose) + "」，現有 " + count + " 個樣本。");
     }
 
     function loopFrame() {
@@ -381,12 +636,33 @@
       overlay.classList.toggle("mirrored", $("chkMirror").checked);
       ctx.clearRect(0, 0, overlay.width, overlay.height);
       if ($("chkPrivacy").checked) { ctx.fillStyle = "#14221e"; ctx.fillRect(0, 0, overlay.width, overlay.height); }
-      const feat = extractFeatures(), now = Date.now();
-      if (recordingPose && now < recordUntil) { samples[recordingPose].push(feat); updateSampleUI(); }
-      else if (recordingPose) { setStatusNote(`完成錄製「${recordingPose}」。`); recordingPose = null; }
+
+      const now = Date.now();
+      if (poseLandmarker && !poseBusy && video.readyState >= 2) {
+        poseBusy = true;
+        try {
+          const res = poseLandmarker.detectForVideo(video, performance.now());
+          latestLandmarks = (res && res.landmarks && res.landmarks[0]) ? res.landmarks[0] : null;
+        } catch (_) {}
+        poseBusy = false;
+      }
+
+      if ($("chkSkeleton").checked && latestLandmarks) {
+        drawSkeleton(latestLandmarks);
+      }
+
+      const feat = latestLandmarks ? extractLandmarkFeatures(latestLandmarks) : extractFallbackFeatures();
+      const intervalMs = Number($("selSampleMs").value || 120);
+
+      if (holdingPose && (now - lastSampleAt >= intervalMs)) {
+        lastSampleAt = now;
+        samples[holdingPose].push(feat);
+        updateSampleUI();
+      }
+
       if (monitoring) {
         const p = classifyPose(feat);
-        for (const k of ["stand", "sit", "fall"]) {
+        for (const k of POSES) {
           const cap = k[0].toUpperCase() + k.slice(1);
           $("pct" + cap).textContent = Math.round(p[k] * 100) + "%";
           $("bar" + cap).style.width = (p[k] * 100) + "%";
@@ -394,30 +670,66 @@
         const holdMs = Math.max(1, Number($("inpHoldSec").value || 3)) * 1000;
         if (p.fall > 0.55 && samples.fall.length) {
           fallStartMs = fallStartMs || now;
-          if (now - fallStartMs >= holdMs) { setFallAlert(true, "AI 鏡頭偵測跌倒持續"); }
+          if (now - fallStartMs >= holdMs) { setFallAlert(true, "AI 骨架／鏡頭偵測跌倒持續"); }
         } else fallStartMs = null;
       }
       rafId = requestAnimationFrame(loopFrame);
     }
 
-    document.addEventListener("DOMContentLoaded", () => {
+    function bindAll() {
       $("btnSerialConnect").addEventListener("click", connectSerial);
       $("btnSerialDisconnect").addEventListener("click", disconnectSerial);
       $("btnOpenCam").addEventListener("click", openCamera);
       $("btnOpenCamHero").addEventListener("click", openCamera);
       $("btnStopCam").addEventListener("click", stopCamera);
-      document.querySelectorAll("[data-record]").forEach((b) => b.addEventListener("click", () => {
-        if (!stream) return setStatusNote("請先開啟鏡頭再錄製姿勢。");
-        const cd = Number($("selCountdown").value || 0), dur = Number($("selDuration").value || 3);
-        setTimeout(() => { recordingPose = b.dataset.record; recordUntil = Date.now() + dur * 1000; }, cd * 1000);
+
+      document.querySelectorAll("[data-hold]").forEach((btn) => {
+        const pose = btn.dataset.hold;
+        btn.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+          startHoldRecord(pose, btn);
+        });
+        btn.addEventListener("pointerup", () => stopHoldRecord());
+        btn.addEventListener("pointercancel", () => stopHoldRecord());
+        btn.addEventListener("lostpointercapture", () => stopHoldRecord());
+      });
+      window.addEventListener("pointerup", () => stopHoldRecord());
+      window.addEventListener("blur", () => stopHoldRecord());
+
+      document.querySelectorAll("[data-clear]").forEach((b) => b.addEventListener("click", () => {
+        const k = b.dataset.clear;
+        samples[k] = [];
+        updateSampleUI();
+        setStatusNote("已清除「" + (POSE_LABELS[k] || k) + "」樣本。");
       }));
-      document.querySelectorAll("[data-clear]").forEach((b) => b.addEventListener("click", () => { samples[b.dataset.clear] = []; updateSampleUI(); }));
-      $("btnClearAllSamples").addEventListener("click", () => { samples.stand = samples.sit = samples.fall = []; updateSampleUI(); });
-      $("btnToggleMonitor").addEventListener("click", () => { monitoring = !monitoring; $("btnToggleMonitor").textContent = monitoring ? "停止監測" : "開始監測"; $("monitorTitle").textContent = monitoring ? "正在監測中" : "已暫停監測"; });
-      $("btnResetFall").addEventListener("click", () => { fallStartMs = null; setFallAlert(false); });
-      $("btnExportModel").addEventListener("click", () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(samples)], { type: "application/json" })); a.download = "fall-pose-model.json"; a.click(); });
+      $("btnClearAllSamples").addEventListener("click", () => {
+        samples.stand = [];
+        samples.fall = [];
+        updateSampleUI();
+        setStatusNote("已清除全部樣本。");
+      });
+      $("btnToggleMonitor").addEventListener("click", () => {
+        monitoring = !monitoring;
+        $("btnToggleMonitor").textContent = monitoring ? "停止監測" : "開始監測";
+        $("monitorTitle").textContent = monitoring ? "正在監測中" : "已暫停監測";
+      });
+      $("btnResetFall").addEventListener("click", () => { fallStartMs = null; lastSentAlertState = null; setFallAlert(false); });
+      $("btnExportModel").addEventListener("click", () => {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(samples)], { type: "application/json" }));
+        a.download = "fall-pose-model.json";
+        a.click();
+      });
       $("btnImportModel").addEventListener("click", () => $("fileModel").click());
-      $("fileModel").addEventListener("change", async (e) => { const f = e.target.files[0]; if (!f) return; const d = JSON.parse(await f.text()); for (const k of ["stand", "sit", "fall"]) if (Array.isArray(d[k])) samples[k] = d[k]; updateSampleUI(); });
+      $("fileModel").addEventListener("change", async (e) => {
+        const f = e.target.files[0];
+        if (!f) return;
+        const d = JSON.parse(await f.text());
+        for (const k of POSES) if (Array.isArray(d[k])) samples[k] = d[k];
+        updateSampleUI();
+        setStatusNote("已匯入模型。");
+      });
 
       if (!("serial" in navigator)) {
         setStatusNote("此瀏覽器不支援 Web Serial，請改用桌面版 Chrome 或 Edge。");
@@ -427,7 +739,14 @@
 
       refreshCameras();
       updateSampleUI();
-    });
+      initPoseEngine();
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", bindAll);
+    } else {
+      bindAll();
+    }
   </script>
 </body>
 </html>
