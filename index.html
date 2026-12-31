@@ -99,6 +99,7 @@
             <button id="btnStopCam" type="button" disabled>關閉鏡頭</button>
             <label><input type="checkbox" id="chkMirror" checked /> 鏡像</label>
             <label><input type="checkbox" id="chkPrivacy" /> 私隱模式</label>
+            <label>辨識模式 <select id="selDetectMode"><option value="human" selected>真人骨架</option><option value="mini">模擬人 (LEGO)</option></select></label>
             <label><input type="checkbox" id="chkSkeleton" checked /> 骨架點點</label>
             <span class="skeleton-badge" id="poseEngineStatus">骨架引擎：載入中…</span>
           </div>
@@ -154,7 +155,14 @@
 
     const POSES = ["stand", "fall"];
     const POSE_LABELS = { stand: "站立", fall: "跌倒 / 平躺" };
-    const samples = { stand: [], fall: [] };
+    const modelStore = {
+      human: { stand: [], fall: [] },
+      mini: { stand: [], fall: [] }
+    };
+    let detectMode = "human";
+    function getSamples(mode = detectMode) {
+      return modelStore[mode] || modelStore.human;
+    }
     const $ = (id) => document.getElementById(id);
 
     function setStatusNote(msg) {
@@ -510,16 +518,52 @@
       ctx.restore();
     }
 
+    function getLandmark(landmarks, idx) {
+      const lm = landmarks && landmarks[idx];
+      if (!lm) return null;
+      if (lm.visibility !== undefined && lm.visibility < 0.5) return null;
+      return lm;
+    }
+
     function extractLandmarkFeatures(landmarks) {
-      const hipY = ((landmarks[23]?.y ?? 0.5) + (landmarks[24]?.y ?? 0.5)) * 0.5;
-      const shY = ((landmarks[11]?.y ?? 0.3) + (landmarks[12]?.y ?? 0.3)) * 0.5;
-      const noseY = landmarks[0]?.y ?? 0.2;
-      const feat = [noseY - hipY, shY - hipY];
-      for (let i = 0; i < landmarks.length; i++) {
-        const lm = landmarks[i];
-        feat.push(lm.x - 0.5, lm.y - hipY);
+      const lSh = getLandmark(landmarks, 11), rSh = getLandmark(landmarks, 12);
+      const lHip = getLandmark(landmarks, 23), rHip = getLandmark(landmarks, 24);
+      const nose = getLandmark(landmarks, 0);
+      const lAnk = getLandmark(landmarks, 27), rAnk = getLandmark(landmarks, 28);
+
+      const shPts = [lSh, rSh].filter(Boolean);
+      const hipPts = [lHip, rHip].filter(Boolean);
+      const ankPts = [lAnk, rAnk].filter(Boolean);
+      if (!shPts.length || !hipPts.length) return extractFallbackFeatures();
+
+      const avg = (arr, key) => arr.reduce((s, p) => s + p[key], 0) / arr.length;
+      const shX = avg(shPts, "x"), shY = avg(shPts, "y");
+      const hipX = avg(hipPts, "x"), hipY = avg(hipPts, "y");
+
+      const dx = shX - hipX;
+      const dy = hipY - shY; // 企直時 dy > 0
+      const torsoLen = Math.max(Math.hypot(dx, dy), 0.05);
+
+      // 0 = 直立，1 = 水平躺平
+      const tiltRad = Math.atan2(Math.abs(dx), Math.max(Math.abs(dy), 1e-4));
+      const tiltNorm = tiltRad / (Math.PI * 0.5);
+
+      const headToHipY = nose ? (hipY - nose.y) / torsoLen : 1.0;
+      const ankleToHipY = ankPts.length ? (avg(ankPts, "y") - hipY) / torsoLen : 1.0;
+
+      const visPts = landmarks.filter((p) => p && (p.visibility === undefined || p.visibility >= 0.5));
+      let minX = 1, maxX = 0, minY = 1, maxY = 0;
+      for (const p of visPts) {
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
       }
-      return feat;
+      const spanW = Math.max(maxX - minX, 1e-3);
+      const spanH = Math.max(maxY - minY, 1e-3);
+      const aspectRatio = spanW / spanH;
+
+      return [tiltNorm, headToHipY, ankleToHipY, aspectRatio, dy / torsoLen];
     }
 
     function clearHoldState() {
@@ -563,45 +607,195 @@
       $("btnStopCam").disabled = true; ctx.clearRect(0, 0, overlay.width, overlay.height);
     }
 
+    let latestMiniBox = null;
+
     function extractFallbackFeatures() {
       sampleCtx.drawImage(video, 0, 0, 64, 48);
       const data = sampleCtx.getImageData(0, 0, 64, 48).data, feat = [];
+      const gray = new Float32Array(64 * 48);
+      for (let i = 0; i < 64 * 48; i++) {
+        gray[i] = 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2];
+      }
       for (let r = 0; r < 6; r++) {
         let sum = 0, diff = 0, n = 0;
         for (let y = r * 8; y < (r + 1) * 8; y++) for (let x = 0; x < 64; x++) {
-          const idx = (y * 64 + x) * 4, lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+          const lum = gray[y * 64 + x];
           sum += lum; if (prevFrame) diff += Math.abs(lum - prevFrame[y * 64 + x]); n++;
         }
         feat.push(sum / (n * 255), diff / (n * 255));
       }
-      const gray = new Float32Array(64 * 48);
-      for (let i = 0; i < 64 * 48; i++) gray[i] = 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2];
       prevFrame = gray;
       return feat;
     }
 
-    function classifyPose(feat) {
-      const scores = { stand: 0, fall: 0 };
-      for (const k of POSES) {
-        if (!samples[k].length) continue;
-        const minD = Math.min(...samples[k].map((s) => {
-          const len = Math.min(s.length, feat.length) || 1;
+    function extractMiniFigureFeatures() {
+      const W = 96, H = 72;
+      if (!extractMiniFigureFeatures.canvas) {
+        extractMiniFigureFeatures.canvas = document.createElement("canvas");
+        extractMiniFigureFeatures.canvas.width = W;
+        extractMiniFigureFeatures.canvas.height = H;
+        extractMiniFigureFeatures.ctx = extractMiniFigureFeatures.canvas.getContext("2d", { willReadFrequently: true });
+      }
+      const mCtx = extractMiniFigureFeatures.ctx;
+      mCtx.drawImage(video, 0, 0, W, H);
+      const data = mCtx.getImageData(0, 0, W, H).data;
+      const gray = new Float32Array(W * H);
+      for (let i = 0; i < W * H; i++) {
+        gray[i] = 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2];
+      }
+
+      // Compute foreground mask via motion or background difference against baseline
+      if (!extractMiniFigureFeatures.bg) {
+        extractMiniFigureFeatures.bg = gray.slice();
+      }
+      const bg = extractMiniFigureFeatures.bg;
+      const mask = new Uint8Array(W * H);
+      let fgCount = 0;
+      for (let i = 0; i < W * H; i++) {
+        const diff = Math.abs(gray[i] - bg[i]);
+        if (diff > 22) {
+          mask[i] = 1;
+          fgCount++;
+        }
+      }
+
+      // Slowly adapt background only when foreground ratio is small (avoids eating stationary mini-figure)
+      if (fgCount < W * H * 0.35) {
+        for (let i = 0; i < W * H; i++) {
+          if (!mask[i]) bg[i] = bg[i] * 0.96 + gray[i] * 0.04;
+        }
+      }
+
+      // Bounding box of foreground pixels (or fallback to high-contrast center)
+      let minX = W, maxX = -1, minY = H, maxY = -1;
+      let sumX = 0, sumY = 0, sumXX = 0, sumXY = 0, sumYY = 0, n = 0;
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          if (!mask[y * W + x]) continue;
+          if (x < minX) minX = x; if (x > maxX) maxX = x;
+          if (y < minY) minY = y; if (y > maxY) maxY = y;
+          sumX += x; sumY += y;
+          sumXX += x * x; sumXY += x * y; sumYY += y * y;
+          n++;
+        }
+      }
+
+      if (n < 18) {
+        latestMiniBox = null;
+        return null;
+      }
+
+      const bw = Math.max(1, maxX - minX + 1);
+      const bh = Math.max(1, maxY - minY + 1);
+      const aspectRatio = bw / bh; // 企直 LEGO < 0.85，跌倒／平躺 > 1.15
+
+      // Principal axis tilt via image moments
+      const mx = sumX / n, my = sumY / n;
+      const u20 = sumXX / n - mx * mx;
+      const u02 = sumYY / n - my * my;
+      const u11 = sumXY / n - mx * my;
+      const angleRad = 0.5 * Math.atan2(2 * u11, Math.max(u20 - u02, 1e-4));
+      const horizness = Math.abs(Math.cos(angleRad)); // 接近 1 表示主軸偏水平
+
+      // Top vs bottom occupancy ratio
+      const midY = minY + bh * 0.5;
+      let topN = 0, botN = 0;
+      for (let y = minY; y <= maxY; y++) {
+        for (let x = minX; x <= maxX; x++) {
+          if (!mask[y * W + x]) continue;
+          if (y < midY) topN++; else botN++;
+        }
+      }
+      const fillRatio = n / (bw * bh);
+      const topBotRatio = topN / Math.max(1, botN);
+
+      latestMiniBox = {
+        x: minX / W,
+        y: minY / H,
+        w: bw / W,
+        h: bh / H,
+        aspectRatio,
+        horizness
+      };
+
+      return [aspectRatio, horizness, fillRatio, topBotRatio, bh / H];
+    }
+
+    function drawMiniBox(box) {
+      if (!box) return;
+      const w = overlay.width, h = overlay.height;
+      const isFallLike = box.aspectRatio > 1.15 || box.horizness > 0.72;
+      ctx.save();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = isFallLike ? "#ef4444" : "#22d3ee";
+      ctx.strokeRect(box.x * w, box.y * h, box.w * w, box.h * h);
+      ctx.fillStyle = isFallLike ? "rgba(239,68,68,0.16)" : "rgba(34,211,238,0.14)";
+      ctx.fillRect(box.x * w, box.y * h, box.w * w, box.h * h);
+      ctx.restore();
+    }
+
+    const smoothByMode = {
+      human: { stand: 0.5, fall: 0.5 },
+      mini: { stand: 0.5, fall: 0.5 }
+    };
+
+    function classifyPose(feat, mode = detectMode) {
+      const curSamples = getSamples(mode);
+      const kNNDist = (arr) => {
+        if (!arr.length) return Infinity;
+        const dists = arr.map((s) => {
+          const len = Math.min(s.length, feat.length);
+          if (!len) return Infinity;
           let sum = 0;
           for (let i = 0; i < len; i++) {
-            const d = (s[i] || 0) - (feat[i] || 0);
-            sum += d * d;
+            const w = mode === "mini"
+              ? (i === 0 ? 2.4 : (i === 1 ? 2.0 : 1.0))
+              : (i === 0 ? 2.2 : (i === 3 ? 1.8 : 1.0));
+            const d = (s[i] ?? 0) - (feat[i] ?? 0);
+            sum += w * d * d;
           }
-          return sum / len;
-        }));
-        scores[k] = 1 / (1 + minD * 18);
+          return Math.sqrt(sum / len);
+        }).sort((a, b) => a - b);
+        const k = Math.min(5, dists.length);
+        return dists.slice(0, k).reduce((a, b) => a + b, 0) / k;
+      };
+
+      const dStand = kNNDist(curSamples.stand);
+      const dFall = kNNDist(curSamples.fall);
+
+      let standScore = Number.isFinite(dStand) ? Math.exp(-dStand * 2.5) : 0;
+      let fallScore = Number.isFinite(dFall) ? Math.exp(-dFall * 2.5) : 0;
+
+      if (mode === "human" && feat.length >= 4) {
+        const [tiltNorm, headToHipY, , aspectRatio] = feat;
+        if (tiltNorm > 0.65 && aspectRatio > 1.15 && headToHipY < 0.75) {
+          fallScore *= 1.35;
+        }
+      } else if (mode === "mini" && feat.length >= 2) {
+        const [aspectRatio, horizness] = feat;
+        if (aspectRatio > 1.18 || horizness > 0.75) {
+          fallScore = Math.max(fallScore, 0.35) * 1.45;
+        } else if (aspectRatio < 0.85 && horizness < 0.45) {
+          standScore = Math.max(standScore, 0.35) * 1.35;
+        }
       }
-      const sum = scores.stand + scores.fall || 1;
-      return { stand: scores.stand / sum, fall: scores.fall / sum };
+
+      const sum = standScore + fallScore || 1;
+      const rawStand = standScore / sum;
+      const rawFall = fallScore / sum;
+
+      const sm = smoothByMode[mode] || smoothByMode.human;
+      const alpha = 0.35;
+      sm.stand = sm.stand * (1 - alpha) + rawStand * alpha;
+      sm.fall = sm.fall * (1 - alpha) + rawFall * alpha;
+      const sSum = sm.stand + sm.fall || 1;
+      return { stand: sm.stand / sSum, fall: sm.fall / sSum };
     }
 
     function updateSampleUI() {
+      const cur = getSamples();
       for (const k of POSES) {
-        const n = samples[k].length, cap = k[0].toUpperCase() + k.slice(1);
+        const n = cur[k].length, cap = k[0].toUpperCase() + k.slice(1);
         $("sampleCount" + cap).textContent = n + " 個樣本 " + (n >= 10 ? "✓" : "");
         $("sampleBar" + cap).style.width = Math.min(100, n * 4) + "%";
       }
@@ -625,7 +819,7 @@
     function stopHoldRecord() {
       if (!holdingPose) return;
       const pose = holdingPose;
-      const count = samples[pose].length;
+      const count = getSamples()[pose].length;
       clearHoldState();
       setStatusNote("已停止錄製「" + (POSE_LABELS[pose] || pose) + "」，現有 " + count + " 個樣本。");
     }
@@ -638,39 +832,53 @@
       if ($("chkPrivacy").checked) { ctx.fillStyle = "#14221e"; ctx.fillRect(0, 0, overlay.width, overlay.height); }
 
       const now = Date.now();
-      if (poseLandmarker && !poseBusy && video.readyState >= 2) {
-        poseBusy = true;
-        try {
-          const res = poseLandmarker.detectForVideo(video, performance.now());
-          latestLandmarks = (res && res.landmarks && res.landmarks[0]) ? res.landmarks[0] : null;
-        } catch (_) {}
-        poseBusy = false;
+      let feat = null;
+
+      if (detectMode === "human") {
+        latestMiniBox = null;
+        if (poseLandmarker && !poseBusy && video.readyState >= 2) {
+          poseBusy = true;
+          try {
+            const res = poseLandmarker.detectForVideo(video, performance.now());
+            latestLandmarks = (res && res.landmarks && res.landmarks[0]) ? res.landmarks[0] : null;
+          } catch (_) {}
+          poseBusy = false;
+        }
+        if ($("chkSkeleton").checked && latestLandmarks) {
+          drawSkeleton(latestLandmarks);
+        }
+        feat = latestLandmarks ? extractLandmarkFeatures(latestLandmarks) : extractFallbackFeatures();
+      } else {
+        latestLandmarks = null;
+        feat = extractMiniFigureFeatures();
+        if ($("chkSkeleton").checked && latestMiniBox) {
+          drawMiniBox(latestMiniBox);
+        }
       }
 
-      if ($("chkSkeleton").checked && latestLandmarks) {
-        drawSkeleton(latestLandmarks);
-      }
-
-      const feat = latestLandmarks ? extractLandmarkFeatures(latestLandmarks) : extractFallbackFeatures();
       const intervalMs = Number($("selSampleMs").value || 120);
+      const curSamples = getSamples();
 
-      if (holdingPose && (now - lastSampleAt >= intervalMs)) {
+      if (holdingPose && feat && (now - lastSampleAt >= intervalMs)) {
         lastSampleAt = now;
-        samples[holdingPose].push(feat);
+        curSamples[holdingPose].push(feat);
         updateSampleUI();
       }
 
-      if (monitoring) {
-        const p = classifyPose(feat);
+      if (monitoring && feat) {
+        const p = classifyPose(feat, detectMode);
         for (const k of POSES) {
           const cap = k[0].toUpperCase() + k.slice(1);
           $("pct" + cap).textContent = Math.round(p[k] * 100) + "%";
           $("bar" + cap).style.width = (p[k] * 100) + "%";
         }
         const holdMs = Math.max(1, Number($("inpHoldSec").value || 3)) * 1000;
-        if (p.fall > 0.55 && samples.fall.length) {
+        const hasFallSamples = curSamples.fall.length > 0 || detectMode === "mini";
+        if (p.fall > 0.55 && hasFallSamples) {
           fallStartMs = fallStartMs || now;
-          if (now - fallStartMs >= holdMs) { setFallAlert(true, "AI 骨架／鏡頭偵測跌倒持續"); }
+          if (now - fallStartMs >= holdMs) {
+            setFallAlert(true, detectMode === "mini" ? "模擬人 (LEGO) 跌倒持續" : "AI 骨架／鏡頭偵測跌倒持續");
+          }
         } else fallStartMs = null;
       }
       rafId = requestAnimationFrame(loopFrame);
@@ -697,17 +905,32 @@
       window.addEventListener("pointerup", () => stopHoldRecord());
       window.addEventListener("blur", () => stopHoldRecord());
 
+      $("selDetectMode").addEventListener("change", (e) => {
+        detectMode = e.target.value === "mini" ? "mini" : "human";
+        fallStartMs = null;
+        if (detectMode === "mini") {
+          extractMiniFigureFeatures.bg = null;
+          $("poseEngineStatus").textContent = "骨架引擎：模擬人 (LEGO) 輪廓";
+        } else {
+          latestMiniBox = null;
+          $("poseEngineStatus").textContent = poseLandmarker ? "骨架引擎：MediaPipe Pose ✓" : "骨架引擎：影像特徵備援";
+        }
+        updateSampleUI();
+        setStatusNote("已切換至「" + (detectMode === "mini" ? "模擬人 (LEGO)" : "真人骨架") + "」模式。");
+      });
+
       document.querySelectorAll("[data-clear]").forEach((b) => b.addEventListener("click", () => {
         const k = b.dataset.clear;
-        samples[k] = [];
+        getSamples()[k] = [];
         updateSampleUI();
-        setStatusNote("已清除「" + (POSE_LABELS[k] || k) + "」樣本。");
+        setStatusNote("已清除目前模式「" + (POSE_LABELS[k] || k) + "」樣本。");
       }));
       $("btnClearAllSamples").addEventListener("click", () => {
-        samples.stand = [];
-        samples.fall = [];
+        const cur = getSamples();
+        cur.stand = [];
+        cur.fall = [];
         updateSampleUI();
-        setStatusNote("已清除全部樣本。");
+        setStatusNote("已清除目前模式全部樣本。");
       });
       $("btnToggleMonitor").addEventListener("click", () => {
         monitoring = !monitoring;
@@ -716,9 +939,10 @@
       });
       $("btnResetFall").addEventListener("click", () => { fallStartMs = null; lastSentAlertState = null; setFallAlert(false); });
       $("btnExportModel").addEventListener("click", () => {
+        const payload = { version: 2, human: modelStore.human, mini: modelStore.mini };
         const a = document.createElement("a");
-        a.href = URL.createObjectURL(new Blob([JSON.stringify(samples)], { type: "application/json" }));
-        a.download = "fall-pose-model.json";
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(payload)], { type: "application/json" }));
+        a.download = "fall-pose-model-v2.json";
         a.click();
       });
       $("btnImportModel").addEventListener("click", () => $("fileModel").click());
@@ -726,7 +950,13 @@
         const f = e.target.files[0];
         if (!f) return;
         const d = JSON.parse(await f.text());
-        for (const k of POSES) if (Array.isArray(d[k])) samples[k] = d[k];
+        if (d.human || d.mini) {
+          for (const m of ["human", "mini"]) {
+            if (d[m]) for (const k of POSES) if (Array.isArray(d[m][k])) modelStore[m][k] = d[m][k];
+          }
+        } else {
+          for (const k of POSES) if (Array.isArray(d[k])) modelStore.human[k] = d[k];
+        }
         updateSampleUI();
         setStatusNote("已匯入模型。");
       });
